@@ -251,7 +251,9 @@ actor JellyfinClient {
         var request = URLRequest(url: url)
         request.httpMethod = "POST"
         request.httpBody = body
-        request.timeoutInterval = 30
+        // Playback lifecycle reports must not hold teardown for the full
+        // general API timeout when the server is unreachable.
+        request.timeoutInterval = 15
         request.setValue("application/json", forHTTPHeaderField: "Accept")
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.setValue(
