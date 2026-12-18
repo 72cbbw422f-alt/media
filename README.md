@@ -26,7 +26,19 @@ The repository is being established. See:
 - [Technical architecture](docs/TECHNICAL_ARCHITECTURE.md)
 - [Development roadmap](docs/ROADMAP.md)
 
-The initial SwiftUI shell and Jellyfin connection/catalog clients are being implemented. No test build is claimed yet. Playback-engine compatibility, authentication, stream selection and subtitle workflows must be validated against a real test server before an IPA is distributed.
+The initial SwiftUI shell, Jellyfin sign-in/catalog client, Continue Watching request, AIOStreams version discovery and OpenSubtitles search client are in the repository. No test build is claimed yet. Playback-engine compatibility, authentication, stream selection and subtitle workflows must be validated against a real test server before an IPA is distributed.
+
+## Building the project
+
+The project is generated with XcodeGen:
+
+```sh
+brew install xcodegen
+xcodegen generate
+open WatchlistPlayer.xcodeproj
+```
+
+The generated project contains separate iOS and tvOS app targets sharing the core SwiftUI sources. A Mac with Xcode is required to build and sign Apple app binaries.
 
 ## Subtitle provider configuration
 
