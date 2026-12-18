@@ -629,7 +629,8 @@ struct MediaDetailView: View {
                 }
                 if let name = appState.downloadedExternalSubtitleName,
                    let url = appState.downloadedExternalSubtitleURL,
-                   appState.resolvedPlaybackSource?.itemID == item.id {
+                   appState.resolvedPlaybackSource?.itemID == item.id,
+                   appState.resolvedPlaybackSource?.mediaSourceID == appState.downloadedSubtitleMediaSourceID {
                     Label("Nedladdad: \(name)", systemImage: "checkmark.circle")
                         .font(.caption)
                         .foregroundStyle(StudioTheme.accent)
