@@ -363,9 +363,10 @@ final class AppState: ObservableObject {
         do {
             let apiKey = Bundle.main.object(forInfoDictionaryKey: "OpenSubtitlesAPIKey") as? String ?? ""
             let provider = try OpenSubtitlesClient(apiKey: apiKey)
-            let token = try await provider.login(username: username, password: password)
-            try KeychainStore.save(token, account: "opensubtitles-access-token")
-            subtitleProviderAccountStatus = "Inloggad på OpenSubtitles. Nedladdning är aktiverad."
+            let session = try await provider.login(username: username, password: password)
+            try KeychainStore.save(session.token, account: "opensubtitles-access-token")
+            try KeychainStore.save(session.apiHost, account: "opensubtitles-api-host")
+            subtitleProviderAccountStatus = "Inloggad på OpenSubtitles. Personlig nedladdningskvot är aktiverad."
         } catch {
             subtitleProviderAccountStatus = error.localizedDescription
         }
@@ -401,7 +402,12 @@ final class AppState: ObservableObject {
         do {
             let apiKey = Bundle.main.object(forInfoDictionaryKey: "OpenSubtitlesAPIKey") as? String ?? ""
             let token = KeychainStore.read(account: "opensubtitles-access-token")
-            let provider = try OpenSubtitlesClient(apiKey: apiKey, authorizationToken: token)
+            let apiHost = KeychainStore.read(account: "opensubtitles-api-host") ?? "api.opensubtitles.com"
+            let provider = try OpenSubtitlesClient(
+                apiKey: apiKey,
+                authorizationToken: token,
+                apiHost: apiHost
+            )
             let downloaded = try await provider.download(fileID: file.fileID)
             guard !downloaded.data.isEmpty else { throw OpenSubtitlesError.invalidResponse }
 
@@ -451,7 +457,8 @@ final class AppState: ObservableObject {
             subtitleDownloadStatus = "Undertexten är nedladdad och sparad lokalt för den valda versionen."
         } catch OpenSubtitlesError.httpError(401) {
             KeychainStore.delete(account: "opensubtitles-access-token")
-            subtitleProviderAccountStatus = "OpenSubtitles-inloggningen har gått ut. Logga in igen."
+            KeychainStore.delete(account: "opensubtitles-api-host")
+            subtitleProviderAccountStatus = "OpenSubtitles-inloggningen har gått ut. Logga in igen. Anonym nedladdning kan fortfarande vara tillgänglig."
             subtitleDownloadStatus = "Nedladdningen avbröts eftersom OpenSubtitles kräver en ny inloggning."
         } catch {
             subtitleDownloadStatus = error.localizedDescription
