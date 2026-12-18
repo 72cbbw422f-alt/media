@@ -19,6 +19,34 @@ struct PlaybackEngineSnapshot: Equatable {
     var selectedSubtitleStreamIndex: Int?
 }
 
+
+/// A downloaded subtitle file tied to the exact Jellyfin source it belongs to.
+/// The URL points to an app-private local file and is passed to the playback engine.
+struct ExternalSubtitleAsset: Equatable, Identifiable {
+    let id: UUID
+    let itemID: String
+    let mediaSourceID: String
+    let fileURL: URL
+    let displayName: String
+    let format: String
+
+    init(
+        id: UUID = UUID(),
+        itemID: String,
+        mediaSourceID: String,
+        fileURL: URL,
+        displayName: String,
+        format: String
+    ) {
+        self.id = id
+        self.itemID = itemID
+        self.mediaSourceID = mediaSourceID
+        self.fileURL = fileURL
+        self.displayName = displayName
+        self.format = format.lowercased()
+    }
+}
+
 /// Platform-specific engines (AVPlayer, VLCKit or a hybrid) implement this
 /// contract. Jellyfin/AIOStreams models never leak into the view layer.
 @MainActor
@@ -31,6 +59,8 @@ protocol PlaybackEngine: AnyObject {
     func seek(to position: TimeInterval) async throws
     func selectAudioTrack(index: Int?) async throws
     func selectSubtitleTrack(index: Int?) async throws
+    func loadExternalSubtitle(_ subtitle: ExternalSubtitleAsset) async throws
+    func disableExternalSubtitles() async throws
     func stop() async
 }
 
