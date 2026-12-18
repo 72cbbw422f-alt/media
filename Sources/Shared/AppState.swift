@@ -17,6 +17,8 @@ final class AppState: ObservableObject {
     @Published var playbackError: String?
     @Published var mediaItems: [JellyfinMediaItem] = []
     @Published var continueWatching: [JellyfinMediaItem] = []
+    @Published var seriesEpisodes: [JellyfinMediaItem] = []
+    @Published var isLoadingEpisodes = false
     @Published var selectedSources: [JellyfinMediaSource] = []
     @Published var selectedSubtitleTracks: [JellyfinMediaStream] = []
     @Published var externalSubtitleResults: [OpenSubtitleRecord] = []
@@ -80,6 +82,23 @@ final class AppState: ObservableObject {
             let (loadedItems, loadedResume) = try await (items, resume)
             mediaItems = loadedItems
             continueWatching = loadedResume
+        } catch {
+            libraryError = error.localizedDescription
+        }
+    }
+
+
+    func loadEpisodes(for series: JellyfinMediaItem) async {
+        guard let client, let accessToken, let userID else { return }
+        isLoadingEpisodes = true
+        libraryError = nil
+        defer { isLoadingEpisodes = false }
+        do {
+            seriesEpisodes = try await client.seriesEpisodes(
+                seriesID: series.id,
+                userID: userID,
+                token: accessToken
+            )
         } catch {
             libraryError = error.localizedDescription
         }
@@ -167,6 +186,7 @@ final class AppState: ObservableObject {
         userID = nil
         mediaItems = []
         continueWatching = []
+        seriesEpisodes = []
         selectedSources = []
         selectedSubtitleTracks = []
         externalSubtitleResults = []
