@@ -28,6 +28,8 @@ struct JellyfinMediaItem: Decodable, Identifiable {
         case type = "Type"
         case overview = "Overview"
         case productionYear = "ProductionYear"
+        case parentIndexNumber = "ParentIndexNumber"
+        case indexNumber = "IndexNumber"
         case runTimeTicks = "RunTimeTicks"
         case genres = "Genres"
         case providerIDs = "ProviderIds"
