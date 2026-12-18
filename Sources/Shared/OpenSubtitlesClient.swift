@@ -92,6 +92,17 @@ struct OpenSubtitleFile: Decodable, Identifiable {
 
 struct OpenSubtitleLoginResponse: Decodable {
     let token: String
+    let baseURL: String?
+
+    enum CodingKeys: String, CodingKey {
+        case token
+        case baseURL = "base_url"
+    }
+}
+
+struct OpenSubtitleSession {
+    let token: String
+    let apiHost: String
 }
 
 struct OpenSubtitleDownloadResponse: Decodable {
@@ -130,17 +141,34 @@ actor OpenSubtitlesClient {
     private let apiKey: String
     private let session: URLSession
     private let authorizationToken: String?
-    private let baseURL = URL(string: "https://api.opensubtitles.com/api/v1")!
+    private let baseURL: URL
 
-    init(apiKey: String, authorizationToken: String? = nil, session: URLSession = .shared) throws {
+    private static let defaultAPIHost = "api.opensubtitles.com"
+    private static let supportedAPIHosts: Set<String> = [
+        "api.opensubtitles.com",
+        "vip-api.opensubtitles.com"
+    ]
+
+    init(
+        apiKey: String,
+        authorizationToken: String? = nil,
+        apiHost: String = OpenSubtitlesClient.defaultAPIHost,
+        session: URLSession = .shared
+    ) throws {
         let cleaned = apiKey.trimmingCharacters(in: .whitespacesAndNewlines)
+        let normalizedHost = apiHost.lowercased()
         guard !cleaned.isEmpty else { throw OpenSubtitlesError.missingAPIKey }
+        guard Self.supportedAPIHosts.contains(normalizedHost),
+              let endpoint = URL(string: "https://\(normalizedHost)/api/v1") else {
+            throw OpenSubtitlesError.invalidResponse
+        }
         self.apiKey = cleaned
         self.authorizationToken = authorizationToken?.trimmingCharacters(in: .whitespacesAndNewlines)
+        self.baseURL = endpoint
         self.session = session
     }
 
-    func login(username: String, password: String) async throws -> String {
+    func login(username: String, password: String) async throws -> OpenSubtitleSession {
         let cleanUsername = username.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !cleanUsername.isEmpty, !password.isEmpty else {
             throw OpenSubtitlesError.invalidResponse
@@ -162,7 +190,11 @@ actor OpenSubtitlesClient {
         guard (200..<300).contains(http.statusCode) else { throw OpenSubtitlesError.httpError(http.statusCode) }
         let result = try JSONDecoder().decode(OpenSubtitleLoginResponse.self, from: data)
         guard !result.token.isEmpty else { throw OpenSubtitlesError.invalidResponse }
-        return result.token
+        let host = result.baseURL?.lowercased() ?? Self.defaultAPIHost
+        guard Self.supportedAPIHosts.contains(host) else {
+            throw OpenSubtitlesError.invalidResponse
+        }
+        return OpenSubtitleSession(token: result.token, apiHost: host)
     }
 
     func search(_ query: SubtitleSearchQuery) async throws -> [OpenSubtitleRecord] {
