@@ -185,3 +185,23 @@ The next Mac/Xcode spike must answer these questions before any auth integration
 5. Does token handling survive redirects and child playlist/segment requests without leaking to another origin?
 
 No production token wiring until these are answered. A serialized single-session policy is a possible fallback, but only if token removal/replacement is reliable and verified; it is not assumed safe by design alone.
+
+#### Clarification: per-player libVLC instances may be possible, but are not yet proven safe
+
+The current public VLCKit references contain a more nuanced picture than the earlier blanket warning:
+
+- VLCLibrary.initWithOptions: documents returning an individual library instance, while the VLCLibrary class overview still says the framework does not support multiple VLCLibrary instances and describes a framework-managed shared instance.
+- VLCMediaPlayer.initWithOptions: explicitly documents allocating a new libVLC and VLCLibrary instance, with a memory impact.
+- VLCMediaPlayer.initWithLibrary: and initWithLibVLCInstance:andLibrary: allow a player to use an explicit library/instance.
+- VideoLAN's own iOS playback service has a code path for players created with custom options and obtains the associated library through mediaPlayer.libraryInstance. It also creates a matching dialog provider for that library.
+
+References:
+- VLCLibrary initializer and lifecycle note: https://videolan.videolan.me/VLCKit/interface_v_l_c_library.html
+- VLCMediaPlayer initializers and memory note: https://videolan.videolan.me/VLCKit/interface_v_l_c_media_player.html
+- VideoLAN iOS playback service: https://github.com/videolan/vlc-ios/blob/master/Sources/Playback/Control/VLCPlaybackService.m
+
+**Updated assessment:** a dedicated player/library instance per playback session is a plausible design, and the official iOS app demonstrates custom-option player instances in practice. The generic VLCLibrary overview's multiple-instance warning remains a concern, so this is not yet a production guarantee. A focused test on the exact packaged binary must establish simultaneous-instance behavior, token-store isolation, memory cost, teardown and HLS/DASH child-request behavior. Do not use the shared singleton for source-specific credentials.
+
+#### Playback-source request validation hardening
+
+The resolver now also rejects credentials or fragments embedded in the configured server URL. In addition to syntactic validation, it rejects transport-managed/hop-by-hop headers supplied as source metadata: Connection, Content-Length, Host, Keep-Alive, Proxy-Authenticate, Proxy-Authorization, TE, Trailer, Transfer-Encoding and Upgrade. These fields must be owned by the HTTP transport, not injected by an upstream source descriptor. The resolver continues to reject duplicate names case-insensitively and CR/LF/control characters in values. This is input validation only; it does not prove that the selected engine forwards allowed headers to every media request.
