@@ -148,6 +148,73 @@ final class AppState: ObservableObject {
         }
     }
 
+    func reportPlaybackStarted(for item: JellyfinMediaItem, source: JellyfinMediaSource, playMethod: String) async {
+        guard let client, let accessToken else { return }
+        do {
+            try await client.reportPlaybackStart(
+                itemID: item.id,
+                mediaSourceID: source.id,
+                playSessionID: playbackPlaySessionID,
+                playMethod: playMethod,
+                canSeek: true,
+                token: accessToken
+            )
+            playbackError = nil
+        } catch {
+            playbackError = "Uppspelningen startade, men Jellyfin kunde inte registrera starten: \\(error.localizedDescription)"
+        }
+    }
+
+    func reportPlaybackProgress(
+        for item: JellyfinMediaItem,
+        source: JellyfinMediaSource,
+        position: TimeInterval,
+        isPaused: Bool,
+        playMethod: String,
+        audioStreamIndex: Int? = nil,
+        subtitleStreamIndex: Int? = nil
+    ) async {
+        guard let client, let accessToken else { return }
+        let ticks = Int64(max(0, position) * 10_000_000)
+        do {
+            try await client.reportPlaybackProgress(
+                itemID: item.id,
+                mediaSourceID: source.id,
+                playSessionID: playbackPlaySessionID,
+                positionTicks: ticks,
+                isPaused: isPaused,
+                playMethod: playMethod,
+                audioStreamIndex: audioStreamIndex,
+                subtitleStreamIndex: subtitleStreamIndex,
+                token: accessToken
+            )
+        } catch {
+            // Progress reporting is best-effort; do not interrupt playback.
+        }
+    }
+
+    func reportPlaybackStopped(
+        for item: JellyfinMediaItem,
+        source: JellyfinMediaSource,
+        position: TimeInterval,
+        failed: Bool = false
+    ) async {
+        guard let client, let accessToken else { return }
+        let ticks = Int64(max(0, position) * 10_000_000)
+        do {
+            try await client.reportPlaybackStopped(
+                itemID: item.id,
+                mediaSourceID: source.id,
+                playSessionID: playbackPlaySessionID,
+                positionTicks: ticks,
+                failed: failed,
+                token: accessToken
+            )
+        } catch {
+            playbackError = "Jellyfin kunde inte registrera att uppspelningen avslutades: \\(error.localizedDescription)"
+        }
+    }
+
     func loadSubtitleTracks(for item: JellyfinMediaItem, source: JellyfinMediaSource) async {
         guard let client, let accessToken, let userID else { return }
         isLoadingSubtitles = true
