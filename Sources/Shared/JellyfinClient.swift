@@ -19,10 +19,6 @@ struct AIOStreamsCapabilities: Decodable {
     let personal: Bool?
     let pinSignIn: Bool?
     let configureUrl: URL?
-
-    enum CodingKeys: String, CodingKey {
-        case version, personal, pinSignIn, configureUrl
-    }
 }
 
 struct AIOStreamsVersion: Decodable {
@@ -87,7 +83,7 @@ actor JellyfinClient {
     }
 
     func publicInfo() async throws -> JellyfinPublicInfo {
-        try await request(path: "/System/Info/Public", method: "GET", token: nil, body: Optional<Data>.none)
+        try await request(path: "/System/Info/Public", method: "GET", token: nil, body: nil)
     }
 
     func authenticate(username: String, password: String, deviceID: String) async throws -> JellyfinAuthenticationResponse {
@@ -102,14 +98,55 @@ actor JellyfinClient {
         )
     }
 
+    func libraryItems(userID: String, token: String, limit: Int = 60) async throws -> [JellyfinMediaItem] {
+        let query = [
+            URLQueryItem(name: "IncludeItemTypes", value: "Movie,Series"),
+            URLQueryItem(name: "Recursive", value: "true"),
+            URLQueryItem(name: "Fields", value: "Overview,Genres,ProductionYear,RunTimeTicks,PrimaryImageAspectRatio,UserData"),
+            URLQueryItem(name: "SortBy", value: "DateCreated,SortName"),
+            URLQueryItem(name: "SortOrder", value: "Descending"),
+            URLQueryItem(name: "Limit", value: String(limit))
+        ]
+        let response: JellyfinItemsResponse = try await request(
+            path: "/Users/\(userID)/Items",
+            method: "GET",
+            token: token,
+            body: nil,
+            queryItems: query
+        )
+        return response.items
+    }
+
+    func continueWatching(userID: String, token: String, limit: Int = 20) async throws -> [JellyfinMediaItem] {
+        let query = [
+            URLQueryItem(name: "Limit", value: String(limit)),
+            URLQueryItem(name: "Fields", value: "Overview,Genres,ProductionYear,RunTimeTicks,PrimaryImageAspectRatio,UserData")
+        ]
+        let response: JellyfinItemsResponse = try await request(
+            path: "/Users/\(userID)/Items/Resume",
+            method: "GET",
+            token: token,
+            body: nil,
+            queryItems: query
+        )
+        return response.items
+    }
+
     private func request<T: Decodable>(
         path: String,
         method: String,
         token: String?,
         body: Data?,
-        deviceID: String = "watchlist-player-device"
+        deviceID: String = "watchlist-player-device",
+        queryItems: [URLQueryItem] = []
     ) async throws -> T {
-        let url = baseURL.appending(path: path)
+        let endpoint = baseURL.appending(path: path)
+        guard var components = URLComponents(url: endpoint, resolvingAgainstBaseURL: false) else {
+            throw JellyfinClientError.invalidURL
+        }
+        if !queryItems.isEmpty { components.queryItems = queryItems }
+        guard let url = components.url else { throw JellyfinClientError.invalidURL }
+
         var request = URLRequest(url: url)
         request.httpMethod = method
         request.httpBody = body
