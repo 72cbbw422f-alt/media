@@ -104,6 +104,7 @@ enum OpenSubtitlesError: LocalizedError {
     case missingAPIKey
     case invalidDownloadURL
     case invalidResponse
+    case unsupportedSubtitleFormat
     case httpError(Int)
 
     var errorDescription: String? {
@@ -111,6 +112,7 @@ enum OpenSubtitlesError: LocalizedError {
         case .missingAPIKey: return "Undertextssökning är inte konfigurerad ännu."
         case .invalidDownloadURL: return "OpenSubtitles returnerade ingen giltig nedladdningslänk."
         case .invalidResponse: return "OpenSubtitles skickade ett oväntat svar."
+        case .unsupportedSubtitleFormat: return "Undertexten har ett format som appen inte kan hantera."
         case let .httpError(code): return "OpenSubtitles-fel (\(code))."
         }
     }
