@@ -220,7 +220,8 @@ final class AppState: ObservableObject {
                 playSessionID: playbackPlaySessionID,
                 serverURL: serverURL
             )
-            if downloadedSubtitleMediaSourceID != source.id {
+            if downloadedExternalSubtitleAsset?.itemID != item.id ||
+                downloadedExternalSubtitleAsset?.mediaSourceID != source.id {
                 clearDownloadedSubtitleAsset()
                 subtitleDownloadStatus = nil
             }
@@ -395,9 +396,6 @@ final class AppState: ObservableObject {
             let destination = directory.appendingPathComponent(safeName)
             try downloaded.data.write(to: destination, options: .atomic)
 
-            downloadedExternalSubtitleURL = destination
-            downloadedExternalSubtitleName = proposedName.isEmpty ? safeName : proposedName
-            downloadedSubtitleMediaSourceID = source.mediaSourceID
             let previousAsset = downloadedExternalSubtitleAsset
             let asset = ExternalSubtitleAsset(
                 itemID: item.id,
@@ -412,6 +410,9 @@ final class AppState: ObservableObject {
                 try? FileManager.default.removeItem(at: destination)
                 throw error
             }
+            downloadedExternalSubtitleURL = destination
+            downloadedExternalSubtitleName = asset.displayName
+            downloadedSubtitleMediaSourceID = asset.mediaSourceID
             downloadedExternalSubtitleAsset = asset
             if let previousAsset, previousAsset.fileURL != asset.fileURL {
                 removeManagedSubtitleFile(at: previousAsset.fileURL)
