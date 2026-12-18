@@ -140,6 +140,9 @@ final class PlaybackCoordinator: ObservableObject {
                 }
                 guard let self, self.sessionID == id, self.isActive else { return }
                 await self.reportCurrentSnapshot()
+                // The report can suspend while a replacement session starts.
+                // Never inspect or stop that replacement from this old timer.
+                guard self.sessionID == id, self.isActive else { return }
                 let ended = self.snapshot.status == .ended
                 let failed: Bool
                 if case .failed = self.snapshot.status {
