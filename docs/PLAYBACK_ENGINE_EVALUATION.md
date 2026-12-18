@@ -61,6 +61,41 @@ The Swift API is attractive, especially the SwiftUI rendering surface and modern
 
 **Current conclusion:** keep official VideoLAN VLCKit 4.0.0-b1 as the practical first POC candidate because its package manifest declares iOS 15 / tvOS 15 and Swift tools 5.9. Keep SwiftVLC on the watch list as a technically interesting alternative if the app later adopts iOS 18 / tvOS 18 and Swift 6.3. Neither engine is approved for production until the same stream/header/subtitle test matrix passes on both Apple platforms.
 
+
+### Critical gate: arbitrary AIOStreams HTTP headers (18 December 2026)
+
+The source resolver already preserves `RequiredHttpHeaders` as a dictionary. That is necessary, but it does not mean the selected playback engine can apply them.
+
+The official VLCKit API exposes per-media options (`addOption:` / `addOptions:`) and a cookie jar (`storeCookie:forHost:path:`). Its documentation explicitly says option availability and semantics vary by VLC version/build. The public API documentation and current source inspected so far do **not** establish a supported, general-purpose API for attaching an arbitrary dictionary of HTTP request headers to every request made by a media input.
+
+Useful official references:
+- VLCMedia per-media options and cookie APIs: https://videolan.videolan.me/VLCKit/interface_v_l_c_media.html
+- LibVLC media options caveat: https://videolan.videolan.me/vlc/master/group__libvlc__media.html
+- Current VLCKit 4.0 media header: https://github.com/videolan/vlckit/blob/56354b86dcb3a2d0900f9d70fb9a5f725211260d/Headers/Public/Media/VLCMedia.h
+
+Do not treat examples using `:http-header` from unofficial wrappers or forum posts as proof of a supported upstream API. This is now a **release-blocking proof-of-concept gate** for any AIOStreams source that supplies `RequiredHttpHeaders`.
+
+#### Required header test
+
+Use a disposable test endpoint and non-production credentials. Verify, with server-side request logs, that every required header reaches:
+1. The initial media request.
+2. Every redirect destination where policy permits forwarding.
+3. HLS master and child playlists.
+4. HLS media segments, encryption keys where applicable, and subtitle resources.
+5. DASH manifests and segment requests.
+
+Test header names case-insensitively, duplicate/invalid header rejection, redirect origin changes, cookie scope, and ensure secret values never appear in app logs, crash reports, analytics or UI diagnostics. A missing required header must produce a clear playback error; silently retrying without it is forbidden.
+
+#### Fallback architecture if libVLC cannot satisfy the gate
+
+Investigate a loopback HTTP relay only as a separate prototype. It would need to fetch with URLSession using the source's required headers and correctly preserve or rewrite relative HLS/DASH resource references, redirects, byte ranges, MIME types, cache semantics and cancellation. It must not expose the upstream token in a local URL or log it. This is not a trivial header shim and must be tested against real AIOStreams output before adoption.
+
+Do not implement an ad-hoc playlist text replacement or assume a single header on the manifest automatically reaches child resources. If neither libVLC nor a verified relay can preserve the required request semantics, that source must be marked unsupported rather than played unreliably.
+
+#### Engine decision consequence
+
+VLCKit remains the first candidate for format and subtitle coverage, but its candidacy is conditional on this header gate. The engine is not approved merely because the package resolves or a public MP4 plays.
+
 ## Required proof-of-concept matrix
 
 Test the same representative stream set with both engines:
