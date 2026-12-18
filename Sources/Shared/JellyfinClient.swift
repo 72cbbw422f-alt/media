@@ -324,6 +324,14 @@ struct JellyfinMediaStream: Decodable, Identifiable {
     let isExternal: Bool?
     let isForced: Bool?
     let isHearingImpaired: Bool?
+    let width: Int?
+    let height: Int?
+    let bitRate: Int?
+    let channels: Int?
+    let channelLayout: String?
+    let profile: String?
+    let colorTransfer: String?
+    let colorPrimaries: String?
 
     var id: Int { index }
 
@@ -336,5 +344,13 @@ struct JellyfinMediaStream: Decodable, Identifiable {
         case isExternal = "IsExternal"
         case isForced = "IsForced"
         case isHearingImpaired = "IsHearingImpaired"
+        case width = "Width"
+        case height = "Height"
+        case bitRate = "BitRate"
+        case channels = "Channels"
+        case channelLayout = "ChannelLayout"
+        case profile = "Profile"
+        case colorTransfer = "ColorTransfer"
+        case colorPrimaries = "ColorPrimaries"
     }
 }
