@@ -409,7 +409,51 @@ struct MediaDetailView: View {
                                 }
                             }
                         }
-                        Text("Online-sökning efter externa undertexter kopplas in i nästa steg.")
+                        Button {
+                            Task { await appState.searchExternalSubtitles(for: item, language: "sv") }
+                        } label: {
+                            HStack {
+                                Image(systemName: "magnifyingglass")
+                                Text("Sök svenska undertexter")
+                                Spacer()
+                                if appState.isSearchingExternalSubtitles { ProgressView() }
+                            }
+                            .font(.subheadline.weight(.medium))
+                        }
+                        .disabled(appState.isSearchingExternalSubtitles)
+                        if let searchError = appState.subtitleSearchError {
+                            Text(searchError)
+                                .font(.caption)
+                                .foregroundStyle(StudioTheme.secondaryText(for: colorScheme))
+                        }
+                        ForEach(appState.externalSubtitleResults) { result in
+                            VStack(alignment: .leading, spacing: 4) {
+                                HStack {
+                                    Text(result.attributes.language?.uppercased() ?? "SUB")
+                                        .font(.caption.weight(.semibold))
+                                    if result.attributes.hearingImpaired == true {
+                                        Text("SDH").font(.caption2)
+                                    }
+                                    if result.attributes.trusted == true {
+                                        Text("BETRODD").font(.caption2)
+                                    }
+                                    Spacer()
+                                    Text("\(result.attributes.downloadCount ?? 0) nedladdningar")
+                                        .font(.caption2)
+                                        .foregroundStyle(StudioTheme.secondaryText(for: colorScheme))
+                                }
+                                Text(result.attributes.release ?? result.attributes.featureDetails?.title ?? "Undertext")
+                                    .font(.subheadline)
+                                    .lineLimit(2)
+                                if result.attributes.aiTranslated == true {
+                                    Text("AI-översatt")
+                                        .font(.caption2)
+                                        .foregroundStyle(StudioTheme.secondaryText(for: colorScheme))
+                                }
+                            }
+                            .padding(.vertical, 7)
+                        }
+                        Text("Sökningen använder OpenSubtitles. Nedladdning och aktivering i spelaren kommer i nästa uppspelningssteg.")
                             .font(.caption)
                             .foregroundStyle(StudioTheme.secondaryText(for: colorScheme))
                     }
