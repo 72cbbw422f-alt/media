@@ -28,7 +28,7 @@ Strengths:
 Risks:
 - Does not cover every container/codec combination commonly encountered in personal media libraries.
 - External subtitle format support and injection behavior must be validated.
-- Direct URLs may require custom HTTP headers; verify the exact request path and redirects.
+- Apple's developer forum states that `AVURLAssetHTTPHeaderFieldsKey` is unsupported. Do not rely on this undocumented option for AIOStreams-required headers; prove a supported header strategy before using AVPlayer for those sources.
 
 ### VideoLAN VLCKit
 Strengths:
