@@ -449,6 +449,10 @@ final class AppState: ObservableObject {
                 removeManagedSubtitleFile(at: previousAsset.fileURL)
             }
             subtitleDownloadStatus = "Undertexten är nedladdad och sparad lokalt för den valda versionen."
+        } catch OpenSubtitlesError.httpError(401) {
+            KeychainStore.delete(account: "opensubtitles-access-token")
+            subtitleProviderAccountStatus = "OpenSubtitles-inloggningen har gått ut. Logga in igen."
+            subtitleDownloadStatus = "Nedladdningen avbröts eftersom OpenSubtitles kräver en ny inloggning."
         } catch {
             subtitleDownloadStatus = error.localizedDescription
         }
