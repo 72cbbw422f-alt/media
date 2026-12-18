@@ -396,7 +396,7 @@ struct MediaDetailView: View {
                                         .foregroundStyle(StudioTheme.secondaryText(for: colorScheme))
                                 }
                             VStack(alignment: .leading, spacing: 3) {
-                                Text(episode.indexNumber.map { "Avsnitt \($0) · " } ?? "" + episode.name)
+                                Text(episode.indexNumber.map { "Avsnitt \($0) · \(episode.name)" } ?? episode.name)
                                     .font(.subheadline.weight(.medium))
                                     .lineLimit(2)
                                 if let runtime = episode.runtimeText {
