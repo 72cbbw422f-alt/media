@@ -1,0 +1,168 @@
+import Foundation
+
+/// Owns one playback session and serializes its lifecycle reports to Jellyfin.
+/// The coordinator deliberately knows nothing about SwiftUI or a concrete engine.
+@MainActor
+final class PlaybackCoordinator: ObservableObject {
+    @Published private(set) var snapshot = PlaybackEngineSnapshot()
+    @Published private(set) var isActive = false
+    @Published private(set) var lastError: String?
+
+    private let reportStarted: (JellyfinMediaItem, JellyfinMediaSource, String, Bool) async -> Void
+    private let reportProgress: (JellyfinMediaItem, JellyfinMediaSource, TimeInterval, Bool, String, Int?, Int?) async -> Void
+    private let reportStopped: (JellyfinMediaItem, JellyfinMediaSource, TimeInterval, Bool) async -> Void
+
+    private var engine: PlaybackEngine?
+    private var currentItem: JellyfinMediaItem?
+    private var currentSource: JellyfinMediaSource?
+    private var currentPlayMethod = "DirectPlay"
+    private var reportingTask: Task<Void, Never>?
+    private var sessionID = UUID()
+
+    init(
+        reportStarted: @escaping (JellyfinMediaItem, JellyfinMediaSource, String, Bool) async -> Void,
+        reportProgress: @escaping (JellyfinMediaItem, JellyfinMediaSource, TimeInterval, Bool, String, Int?, Int?) async -> Void,
+        reportStopped: @escaping (JellyfinMediaItem, JellyfinMediaSource, TimeInterval, Bool) async -> Void
+    ) {
+        self.reportStarted = reportStarted
+        self.reportProgress = reportProgress
+        self.reportStopped = reportStopped
+    }
+
+    /// Prepare and start a new source. Any previous session is stopped and
+    /// reported before the new source becomes the active session.
+    func start(
+        item: JellyfinMediaItem,
+        source: JellyfinMediaSource,
+        resolvedSource: ResolvedPlaybackSource,
+        using engine: PlaybackEngine
+    ) async {
+        await stop()
+
+        let newSessionID = UUID()
+        sessionID = newSessionID
+        currentItem = item
+        currentSource = source
+        self.engine = engine
+        currentPlayMethod = resolvedSource.usesTranscodingURL ? "Transcode" : "DirectPlay"
+        lastError = nil
+        isActive = true
+        snapshot = PlaybackEngineSnapshot(status: .preparing)
+
+        do {
+            try await engine.prepare(resolvedSource)
+            guard sessionID == newSessionID else { return }
+            snapshot = engine.snapshot
+            engine.play()
+            snapshot = engine.snapshot
+            await reportStarted(item, source, currentPlayMethod, snapshot.isSeekingAvailable)
+            guard sessionID == newSessionID else { return }
+            startReporting(for: newSessionID)
+        } catch {
+            guard sessionID == newSessionID else { return }
+            lastError = error.localizedDescription
+            snapshot = PlaybackEngineSnapshot(status: .failed(error.localizedDescription))
+            await reportStopped(item, source, snapshot.position, true)
+            clearSession(ifMatching: newSessionID)
+        }
+    }
+
+    func pause() {
+        guard isActive, let engine else { return }
+        engine.pause()
+        snapshot = engine.snapshot
+        reportCurrentSnapshot()
+    }
+
+    func resume() {
+        guard isActive, let engine else { return }
+        engine.play()
+        snapshot = engine.snapshot
+        reportCurrentSnapshot()
+    }
+
+    func seek(to position: TimeInterval) async {
+        guard isActive, let engine else { return }
+        do {
+            try await engine.seek(to: position)
+            snapshot = engine.snapshot
+            reportCurrentSnapshot()
+        } catch {
+            lastError = error.localizedDescription
+        }
+    }
+
+    func stop(failed: Bool = false) async {
+        let endingSessionID = sessionID
+        reportingTask?.cancel()
+        reportingTask = nil
+
+        guard let item = currentItem, let source = currentSource else {
+            engine?.stop()
+            clearSession(ifMatching: endingSessionID)
+            return
+        }
+
+        let finalPosition = engine?.snapshot.position ?? snapshot.position
+        let activeEngine = engine
+        activeEngine?.pause()
+        if let activeEngine {
+            snapshot = activeEngine.snapshot
+            await reportProgress(
+                item, source, snapshot.position,
+                snapshot.status == .paused, currentPlayMethod,
+                snapshot.selectedAudioStreamIndex, snapshot.selectedSubtitleStreamIndex
+            )
+            await activeEngine.stop()
+        }
+        await reportStopped(item, source, snapshot.position, failed)
+        clearSession(ifMatching: endingSessionID)
+        _ = finalPosition
+    }
+
+    private func startReporting(for id: UUID) {
+        reportingTask?.cancel()
+        reportingTask = Task { [weak self] in
+            while !Task.isCancelled {
+                do {
+                    try await Task.sleep(for: .seconds(15))
+                } catch {
+                    return
+                }
+                guard let self, self.sessionID == id, self.isActive else { return }
+                await self.reportCurrentSnapshot()
+                if self.snapshot.status == .ended || {
+                    if case .failed = self.snapshot.status { return true }
+                    return false
+                }() {
+                    await self.stop(failed: self.snapshot.status != .ended)
+                    return
+                }
+            }
+        }
+    }
+
+    private func reportCurrentSnapshot() {
+        guard let item = currentItem, let source = currentSource, let engine else { return }
+        snapshot = engine.snapshot
+        let isPaused = snapshot.status == .paused
+        Task { [weak self] in
+            guard let self else { return }
+            await self.reportProgress(
+                item, source, self.snapshot.position, isPaused, self.currentPlayMethod,
+                self.snapshot.selectedAudioStreamIndex, self.snapshot.selectedSubtitleStreamIndex
+            )
+        }
+    }
+
+    private func clearSession(ifMatching id: UUID) {
+        guard sessionID == id else { return }
+        reportingTask?.cancel()
+        reportingTask = nil
+        engine = nil
+        currentItem = nil
+        currentSource = nil
+        isActive = false
+        snapshot = PlaybackEngineSnapshot()
+    }
+}
