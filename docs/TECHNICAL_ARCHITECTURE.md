@@ -35,7 +35,7 @@ Implementation must use current API documentation and sanitized responses from t
 
 **Data:** JellyfinAPIClient, AuthenticationRepository, CatalogRepository, PlaybackRepository, SubtitleProviderRepository, secure Keychain credential store and image cache.
 
-**Playback:** protocol-based PlaybackEngine. Evaluate AVPlayer first, but do not assume it supports every direct stream/container/codec combination. Compare AVPlayer with a suitable alternative such as libmpv/VLC in a focused proof of concept before choosing the production engine.
+**Playback:** protocol-based PlaybackEngine. Evaluate AVPlayer against official VideoLAN VLCKit (MobileVLCKit for iOS and TVVLCKit for tvOS) in a focused proof of concept. VLCKit offers broader container and subtitle coverage than AVFoundation, but its binary size, integration and LGPL obligations must be reviewed. Do not select an engine until both are tested against the actual streams. See [Playback engine evaluation](PLAYBACK_ENGINE_EVALUATION.md).
 
 Playback must validate direct stream URLs, redirects and request headers; source selection; track discovery; external subtitle injection; progress reporting; seeking; interruption recovery and next-episode transitions. Do not assume the server transcodes: AIOStreams documentation says streams are delivered directly, so the client must decode the returned format.
 
