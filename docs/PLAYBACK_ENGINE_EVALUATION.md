@@ -230,3 +230,15 @@ References:
 - Official OpenSubtitles developer blog, including anonymous download allowance and optional account login: https://blog.opensubtitles.com/opensubtitles/how-to-build-a-movie-subtitle-finder-cli-with-the-opensubtitles-api
 
 Remaining validation: verify anonymous and account download quotas, login host routing, expired-token behavior, temporary-link expiry and actual subtitle payload encoding against a registered API key.
+
+#### Subtitle payload validation and expired VIP search recovery
+
+The OpenSubtitles download client now downloads the temporary file to a URLSession-managed temporary location before loading it into memory. It rejects empty files, files above 10 MiB, and payloads that are not valid UTF-8 text. The official API documents temporary subtitle files as UTF-8; the size cap is a client-side defensive limit, not a provider limit.
+
+If an authenticated VIP subtitle search returns HTTP 401, the app clears the expired token and VIP host and retries once against the public API host using the application key. This preserves the documented anonymous search path and avoids leaving the user with a broken search session. Download 401 continues to clear the account session and allows a later anonymous attempt.
+
+OpenSubtitles' current API reference contains mixed wording around `/download` authentication: the warning says both `Api-Key` and `Authorization` must be sent, while the endpoint auth declaration says `Bearer` or `Api-Key`. The client currently always sends `Api-Key` and adds Bearer when a user session exists. This must be confirmed against a real registered API key for both anonymous and logged-in users before release.
+
+References:
+- OpenSubtitles API login and host-routing rules: https://ai.opensubtitles.com/api-docs
+- OpenSubtitles `/download` payload, temporary URL and authentication notes: https://ai.opensubtitles.com/api-docs
