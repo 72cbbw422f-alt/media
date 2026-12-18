@@ -242,7 +242,12 @@ final class AppState: ObservableObject {
         return Int64(min(position, maximumSeconds) * 10_000_000)
     }
 
-    func reportPlaybackStarted(for item: JellyfinMediaItem, source: JellyfinMediaSource, playMethod: String) async {
+    func reportPlaybackStarted(
+        for item: JellyfinMediaItem,
+        source: JellyfinMediaSource,
+        playMethod: String,
+        canSeek: Bool = true
+    ) async {
         guard let client, let accessToken else { return }
         do {
             try await client.reportPlaybackStart(
@@ -250,7 +255,7 @@ final class AppState: ObservableObject {
                 mediaSourceID: source.id,
                 playSessionID: playbackPlaySessionID,
                 playMethod: playMethod,
-                canSeek: true,
+                canSeek: canSeek,
                 token: accessToken
             )
             playbackError = nil
