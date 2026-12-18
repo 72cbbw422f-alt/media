@@ -21,6 +21,7 @@ final class AppState: ObservableObject {
     @Published var isLoadingEpisodes = false
     @Published var selectedSources: [JellyfinMediaSource] = []
     @Published var playbackPlaySessionID: String?
+    @Published var resolvedPlaybackSource: ResolvedPlaybackSource?
     @Published var selectedSubtitleTracks: [JellyfinMediaStream] = []
     @Published var externalSubtitleResults: [OpenSubtitleRecord] = []
     @Published var isSearchingExternalSubtitles = false
@@ -111,6 +112,7 @@ final class AppState: ObservableObject {
         playbackError = nil
         selectedSources = []
         playbackPlaySessionID = nil
+        resolvedPlaybackSource = nil
         selectedSubtitleTracks = []
         defer { isLoadingVersions = false }
         do {
@@ -127,6 +129,21 @@ final class AppState: ObservableObject {
                 playbackError = response.errorCode ?? "Servern returnerade inga spelbara versioner."
             }
         } catch {
+            playbackError = error.localizedDescription
+        }
+    }
+
+    func preparePlaybackSource(for item: JellyfinMediaItem, source: JellyfinMediaSource) {
+        do {
+            resolvedPlaybackSource = try PlaybackSourceResolver.resolve(
+                itemID: item.id,
+                source: source,
+                playSessionID: playbackPlaySessionID,
+                serverURL: serverURL
+            )
+            playbackError = nil
+        } catch {
+            resolvedPlaybackSource = nil
             playbackError = error.localizedDescription
         }
     }
@@ -193,6 +210,7 @@ final class AppState: ObservableObject {
         seriesEpisodes = []
         selectedSources = []
         playbackPlaySessionID = nil
+        resolvedPlaybackSource = nil
         selectedSubtitleTracks = []
         externalSubtitleResults = []
         isAuthenticated = false
