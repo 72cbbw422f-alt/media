@@ -4,6 +4,7 @@ enum PlaybackSourceResolutionError: LocalizedError {
     case missingStreamAddress
     case unsupportedAddress
     case invalidServerAddress
+    case invalidHTTPHeaders
 
     var errorDescription: String? {
         switch self {
@@ -13,6 +14,8 @@ enum PlaybackSourceResolutionError: LocalizedError {
             return "Servern returnerade en adress som inte kan spelas direkt på enheten."
         case .invalidServerAddress:
             return "Serveradressen kunde inte användas för att skapa uppspelningsadressen."
+        case .invalidHTTPHeaders:
+            return "Versionen innehåller ogiltiga eller motstridiga HTTP-headers."
         }
     }
 }
@@ -64,12 +67,14 @@ enum PlaybackSourceResolver {
             throw PlaybackSourceResolutionError.unsupportedAddress
         }
 
+        let headers = try validatedHTTPHeaders(source.requiredHTTPHeaders ?? [:])
+
         return ResolvedPlaybackSource(
             itemID: itemID,
             mediaSourceID: source.id,
             playSessionID: playSessionID,
             url: resolved,
-            httpHeaders: source.requiredHTTPHeaders ?? [:],
+            httpHeaders: headers,
             protocolName: source.protocolName,
             container: useTranscodingURL ? source.transcodingContainer ?? source.container : source.container,
             usesTranscodingURL: useTranscodingURL,
@@ -78,4 +83,41 @@ enum PlaybackSourceResolver {
             supportsTranscoding: source.supportsTranscoding == true
         )
     }
+    /// Validate header syntax before handing untrusted server metadata to a
+    /// playback engine. Never include header values in thrown errors or logs.
+    private static func validatedHTTPHeaders(_ headers: [String: String]) throws -> [String: String] {
+        var normalizedNames = Set<String>()
+
+        for (name, value) in headers {
+            let bytes = Array(name.utf8)
+            guard !bytes.isEmpty,
+                  bytes.allSatisfy(isHTTPTokenByte),
+                  normalizedNames.insert(name.lowercased()).inserted else {
+                throw PlaybackSourceResolutionError.invalidHTTPHeaders
+            }
+
+            // HTTP field values may contain horizontal tabs and visible /
+            // obs-text bytes, but never line breaks or other control bytes.
+            guard value.utf8.allSatisfy({ byte in
+                byte == 0x09 || byte >= 0x20 && byte != 0x7F
+            }) else {
+                throw PlaybackSourceResolutionError.invalidHTTPHeaders
+            }
+        }
+
+        return headers
+    }
+
+    private static func isHTTPTokenByte(_ byte: UInt8) -> Bool {
+        switch byte {
+        case 0x30...0x39, 0x41...0x5A, 0x61...0x7A:
+            return true
+        case 0x21, 0x23...0x27, 0x2A, 0x2B, 0x2D, 0x2E,
+             0x5E, 0x5F, 0x60, 0x7C, 0x7E:
+            return true
+        default:
+            return false
+        }
+    }
+
 }
