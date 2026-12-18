@@ -155,3 +155,33 @@ Select the engine only after tests against the user's actual AIOStreams endpoint
 5. Record exact package version, binary size, device/OS versions and results. Then decide whether VLCKit alone is sufficient or whether AVPlayer adds a measurable benefit.
 
 Do not add the beta package to `project.yml` until a Mac/Xcode resolution-and-build check is available. If the project is moved to Apple/Xcode before that, first add the official package in a dedicated dependency-only commit, resolve it for both targets, and verify all four required binary slices. This avoids silently making both app targets unbuildable.
+
+#### Follow-up: library-instance isolation is not yet a safe session boundary
+
+A closer look at the current VLCKit class documentation reveals an important caveat that changes the earlier session-isolation assumption:
+
+- VLCMediaPlayer exposes initWithLibrary: and initWithLibVLCInstance:andLibrary:, so a player can be associated with an explicit library object.
+- VLCLibrary also exposes initWithOptions: for an individual instance.
+- However, the same VLCLibrary class reference says the framework currently does not support multiple instances of VLCLibrary, and says the shared instance is automatically created and destroyed with the framework.
+- The current VideoLAN iOS application calls addHTTPAuthToken on mediaPlayer.libraryInstance, demonstrating that its playback service uses the library associated with that player. This is useful implementation evidence, but it does not remove the documented multiple-instance caveat or prove independent per-session isolation for an embedded third-party app.
+
+References:
+- VLCMediaPlayer initializers: https://videolan.videolan.me/VLCKit/interface_v_l_c_media_player.html
+- VLCLibrary lifecycle and multiple-instance note: https://videolan.videolan.me/VLCKit/interface_v_l_c_library.html
+- VideoLAN iOS playback service example: https://github.com/videolan/vlc-ios/blob/master/Sources/Playback/Control/VLCPlaybackService.m
+
+**Implementation decision:** do not create one VLCLibrary per source/session yet. Do not rely on initWithOptions: as a supported isolation mechanism until the exact 4.0.0-b1 implementation and lifecycle are verified. The current public docs are internally cautionary: they list an individual-instance initializer but also state that multiple VLCLibrary instances are not supported. This must be resolved with a minimal Xcode test on the pinned binary.
+
+Until then, keep the production architecture engine-neutral and treat origin-scoped Bearer tokens as a capability that may only be used when the engine can guarantee correct ownership, replacement and teardown. A global shared library with credentials switched between sources is not acceptable as a secure multi-source design.
+
+#### Revised authentication proof-of-concept
+
+The next Mac/Xcode spike must answer these questions before any auth integration:
+
+1. Does the exact distributed VLCKit 4.0.0-b1 binary support constructing and using a non-shared VLCLibrary through VLCMediaPlayer.initWithLibrary:?
+2. Can two player/library instances coexist, and do their Bearer token stores remain isolated?
+3. What is the actual teardown behavior when a player stops and its library is released?
+4. If only the shared library is viable, can the app guarantee one active authenticated source at a time and remove/replace credentials safely before any new request begins?
+5. Does token handling survive redirects and child playlist/segment requests without leaking to another origin?
+
+No production token wiring until these are answered. A serialized single-session policy is a possible fallback, but only if token removal/replacement is reliable and verified; it is not assumed safe by design alone.
