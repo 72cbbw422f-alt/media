@@ -37,7 +37,14 @@ Implementation must use current API documentation and sanitized responses from t
 
 **Playback:** protocol-based PlaybackEngine. Evaluate AVPlayer against official VideoLAN VLCKit (MobileVLCKit for iOS and TVVLCKit for tvOS) in a focused proof of concept. VLCKit offers broader container and subtitle coverage than AVFoundation, but its binary size, integration and LGPL obligations must be reviewed. Do not select an engine until both are tested against the actual streams. See [Playback engine evaluation](PLAYBACK_ENGINE_EVALUATION.md).
 
-Playback must validate direct stream URLs, redirects and request headers; source selection; track discovery; external subtitle injection; progress reporting; seeking; interruption recovery and next-episode transitions. Do not assume the server transcodes: AIOStreams documentation says streams are delivered directly, so the client must decode the returned format.
+Playback must validate direct stream URLs, redirects and request headers; source selection; track discovery; external subtitle injection; progress reporting; seeking; interruption recovery and next-episode transitions.
+
+Jellyfin playback lifecycle reporting is implemented as client primitives:
+- `POST /Sessions/Playing` when playback starts.
+- `POST /Sessions/Playing/Progress` for periodic and state-change progress updates.
+- `POST /Sessions/Playing/Stopped` when playback ends or fails.
+
+Progress positions are converted from seconds to Jellyfin 100-nanosecond ticks. Reporting failures must not interrupt media playback. The playback coordinator is responsible for sending updates on a cadence (approximately every 10 seconds) and on pause, resume, seek and track changes. These APIs are ready to be called by an engine, but no concrete player currently drives them. Do not assume the server transcodes: AIOStreams documentation says streams are delivered directly, so the client must decode the returned format.
 
 The current source-resolution layer is engine-neutral. It binds the chosen Jellyfin `MediaSourceId` and `PlaySessionId` to a validated HTTP(S) URL, carries `RequiredHttpHeaders` without logging them, and prefers the server-provided `TranscodingUrl` only when direct play is unavailable. It preserves the AIOStreams formatter text as a separate presentation concern. This resolver prepares a source for an engine; it does not itself start playback.
 
