@@ -8,10 +8,12 @@ options:
 settings:
   base:
     SWIFT_VERSION: "5.9"
+    OPENSUBTITLES_API_KEY: $(OPENSUBTITLES_API_KEY)
     TARGETED_DEVICE_FAMILY: "1,2"
     GENERATE_INFOPLIST_FILE: YES
     INFOPLIST_KEY_CFBundleDisplayName: "WATCHLIST PLAYER"
     INFOPLIST_KEY_UIUserInterfaceStyle: Automatic
+    INFOPLIST_KEY_OpenSubtitlesAPIKey: $(OPENSUBTITLES_API_KEY)
     CODE_SIGN_STYLE: Automatic
 targets:
   WatchlistPlayer-iOS:
