@@ -132,6 +132,35 @@ actor JellyfinClient {
         return response.items
     }
 
+    func playbackInfo(
+        itemID: String,
+        userID: String,
+        token: String,
+        fresh: Bool = true,
+        skipSubtitles: Bool = true
+    ) async throws -> JellyfinPlaybackInfo {
+        let payload = JellyfinPlaybackInfoRequest(
+            userID: userID,
+            isPlayback: true,
+            autoOpenLiveStream: true,
+            fresh: fresh,
+            skipSubtitles: skipSubtitles,
+            enableRequiredHTTPHeaders: true,
+            enableTorrents: false,
+            enableUsenet: false,
+            enableYouTube: false,
+            allVersions: true
+        )
+        let body = try JSONEncoder().encode(payload)
+        return try await request(
+            path: "/Items/\(itemID)/PlaybackInfo",
+            method: "POST",
+            token: token,
+            body: body,
+            queryItems: [URLQueryItem(name: "UserId", value: userID)]
+        )
+    }
+
     private func request<T: Decodable>(
         path: String,
         method: String,
@@ -140,10 +169,12 @@ actor JellyfinClient {
         deviceID: String = "watchlist-player-device",
         queryItems: [URLQueryItem] = []
     ) async throws -> T {
-        let endpoint = baseURL.appending(path: path)
-        guard var components = URLComponents(url: endpoint, resolvingAgainstBaseURL: false) else {
+        guard var components = URLComponents(url: baseURL, resolvingAgainstBaseURL: false) else {
             throw JellyfinClientError.invalidURL
         }
+        let basePath = components.path.hasSuffix("/") ? String(components.path.dropLast()) : components.path
+        let suffix = path.hasPrefix("/") ? path : "/" + path
+        components.path = basePath + suffix
         if !queryItems.isEmpty { components.queryItems = queryItems }
         guard let url = components.url else { throw JellyfinClientError.invalidURL }
 
@@ -178,4 +209,105 @@ actor JellyfinClient {
 private struct AuthenticationRequest: Encodable {
     let Username: String
     let Pw: String
+}
+
+private struct JellyfinPlaybackInfoRequest: Encodable {
+    let userID: String
+    let isPlayback: Bool
+    let autoOpenLiveStream: Bool
+    let fresh: Bool
+    let skipSubtitles: Bool
+    let enableRequiredHTTPHeaders: Bool
+    let enableTorrents: Bool
+    let enableUsenet: Bool
+    let enableYouTube: Bool
+    let allVersions: Bool
+
+    enum CodingKeys: String, CodingKey {
+        case userID = "UserId"
+        case isPlayback = "IsPlayback"
+        case autoOpenLiveStream = "AutoOpenLiveStream"
+        case fresh = "Fresh"
+        case skipSubtitles = "SkipSubtitles"
+        case enableRequiredHTTPHeaders = "EnableRequiredHttpHeaders"
+        case enableTorrents = "EnableTorrents"
+        case enableUsenet = "EnableUsenet"
+        case enableYouTube = "EnableYouTube"
+        case allVersions = "AllVersions"
+    }
+}
+
+struct JellyfinPlaybackInfo: Decodable {
+    let mediaSources: [JellyfinMediaSource]?
+    let playSessionID: String?
+    let errorCode: String?
+
+    enum CodingKeys: String, CodingKey {
+        case mediaSources = "MediaSources"
+        case playSessionID = "PlaySessionId"
+        case errorCode = "ErrorCode"
+    }
+}
+
+struct JellyfinMediaSource: Decodable, Identifiable {
+    let id: String
+    let name: String?
+    let path: String?
+    let container: String?
+    let size: Int64?
+    let runTimeTicks: Int64?
+    let mediaStreams: [JellyfinMediaStream]?
+    let requiredHTTPHeaders: [String: String]?
+    let aiostreams: AIOStreamsSourceInfo?
+
+    enum CodingKeys: String, CodingKey {
+        case id = "Id"
+        case name = "Name"
+        case path = "Path"
+        case container = "Container"
+        case size = "Size"
+        case runTimeTicks = "RunTimeTicks"
+        case mediaStreams = "MediaStreams"
+        case requiredHTTPHeaders = "RequiredHttpHeaders"
+        case aiostreams
+    }
+}
+
+struct AIOStreamsSourceInfo: Decodable {
+    let id: String?
+    let release: String?
+    let name: String?
+    let description: String?
+    let resolution: String?
+    let quality: String?
+    let encode: String?
+    let releaseGroup: String?
+    let service: String?
+    let addon: String?
+    let audioChannels: [String]?
+    let languages: [String]?
+}
+
+struct JellyfinMediaStream: Decodable, Identifiable {
+    let index: Int
+    let type: String?
+    let codec: String?
+    let language: String?
+    let displayTitle: String?
+    let isExternal: Bool?
+    let isForced: Bool?
+    let isHearingImpaired: Bool?
+
+    var id: Int { index }
+
+    enum CodingKeys: String, CodingKey {
+        case index = "Index"
+        case type = "Type"
+        case codec = "Codec"
+        case language = "Language"
+        case displayTitle = "DisplayTitle"
+        case isExternal = "IsExternal"
+        case isForced = "IsForced"
+        case isHearingImpaired = "IsHearingImpaired"
+    }
 }
