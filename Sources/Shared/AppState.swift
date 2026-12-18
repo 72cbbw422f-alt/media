@@ -27,6 +27,8 @@ final class AppState: ObservableObject {
     @Published var isSearchingExternalSubtitles = false
     @Published var subtitleSearchError: String?
     @Published var isDownloadingExternalSubtitle = false
+    @Published var isAuthenticatingSubtitleProvider = false
+    @Published var subtitleProviderAccountStatus: String?
     @Published var downloadingSubtitleID: String?
     @Published var downloadedExternalSubtitleURL: URL?
     @Published var downloadedExternalSubtitleName: String?
@@ -352,6 +354,28 @@ final class AppState: ObservableObject {
         }
     }
 
+    func authenticateSubtitleProvider(username: String, password: String) async {
+        guard !isAuthenticatingSubtitleProvider else { return }
+        isAuthenticatingSubtitleProvider = true
+        subtitleProviderAccountStatus = nil
+        defer { isAuthenticatingSubtitleProvider = false }
+
+        do {
+            let apiKey = Bundle.main.object(forInfoDictionaryKey: "OpenSubtitlesAPIKey") as? String ?? ""
+            let provider = try OpenSubtitlesClient(apiKey: apiKey)
+            let token = try await provider.login(username: username, password: password)
+            try KeychainStore.save(token, account: "opensubtitles-access-token")
+            subtitleProviderAccountStatus = "Inloggad på OpenSubtitles. Nedladdning är aktiverad."
+        } catch {
+            subtitleProviderAccountStatus = error.localizedDescription
+        }
+    }
+
+    var isSubtitleProviderAuthenticated: Bool {
+        guard let token = KeychainStore.read(account: "opensubtitles-access-token") else { return false }
+        return !token.isEmpty
+    }
+
     func downloadExternalSubtitle(
         _ result: OpenSubtitleRecord,
         for item: JellyfinMediaItem
@@ -376,7 +400,8 @@ final class AppState: ObservableObject {
 
         do {
             let apiKey = Bundle.main.object(forInfoDictionaryKey: "OpenSubtitlesAPIKey") as? String ?? ""
-            let provider = try OpenSubtitlesClient(apiKey: apiKey)
+            let token = KeychainStore.read(account: "opensubtitles-access-token")
+            let provider = try OpenSubtitlesClient(apiKey: apiKey, authorizationToken: token)
             let downloaded = try await provider.download(fileID: file.fileID)
             guard !downloaded.data.isEmpty else { throw OpenSubtitlesError.invalidResponse }
 
