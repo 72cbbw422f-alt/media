@@ -354,7 +354,10 @@ final class AppState: ObservableObject {
                 subtitleStreamIndex: subtitleStreamIndex,
                 token: accessToken
             )
-            if playbackError?.hasPrefix("Uppspelningen fortsätter, men positionen") == true {
+            if playbackError?.hasPrefix("Uppspelningen fortsätter, men positionen") == true ||
+                playbackError?.hasPrefix("Uppspelningen startade, men Jellyfin kunde inte registrera starten:") == true {
+                // A successful progress report confirms that Jellyfin is
+                // reachable and accepts this session again.
                 playbackError = nil
             }
         } catch {
