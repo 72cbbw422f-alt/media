@@ -102,7 +102,7 @@ actor JellyfinClient {
         let query = [
             URLQueryItem(name: "IncludeItemTypes", value: "Movie,Series"),
             URLQueryItem(name: "Recursive", value: "true"),
-            URLQueryItem(name: "Fields", value: "Overview,Genres,ProductionYear,RunTimeTicks,PrimaryImageAspectRatio,UserData"),
+            URLQueryItem(name: "Fields", value: "Overview,Genres,ProductionYear,RunTimeTicks,PrimaryImageAspectRatio,UserData,ProviderIds"),
             URLQueryItem(name: "SortBy", value: "DateCreated,SortName"),
             URLQueryItem(name: "SortOrder", value: "Descending"),
             URLQueryItem(name: "Limit", value: String(limit))
