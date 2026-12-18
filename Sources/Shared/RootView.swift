@@ -447,6 +447,7 @@ struct MediaDetailView: View {
                 ForEach(appState.selectedSources) { source in
                     Button {
                         selectedSourceID = source.id
+                        appState.preparePlaybackSource(for: item, source: source)
                         Task { await appState.loadSubtitleTracks(for: item, source: source) }
                     } label: {
                         versionRow(
