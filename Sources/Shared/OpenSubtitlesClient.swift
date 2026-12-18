@@ -7,14 +7,27 @@ struct SubtitleSearchQuery {
     let mediaType: String
     let imdbID: String?
     let tmdbID: String?
+    let seasonNumber: Int?
+    let episodeNumber: Int?
 
-    init(title: String, year: Int? = nil, language: String = "sv", mediaType: String = "movie", imdbID: String? = nil, tmdbID: String? = nil) {
+    init(
+        title: String,
+        year: Int? = nil,
+        language: String = "sv",
+        mediaType: String = "movie",
+        imdbID: String? = nil,
+        tmdbID: String? = nil,
+        seasonNumber: Int? = nil,
+        episodeNumber: Int? = nil
+    ) {
         self.title = title
         self.year = year
         self.language = language
         self.mediaType = mediaType
         self.imdbID = imdbID
         self.tmdbID = tmdbID
+        self.seasonNumber = seasonNumber
+        self.episodeNumber = episodeNumber
     }
 }
 
@@ -134,6 +147,14 @@ actor OpenSubtitlesClient {
             parameters.append(URLQueryItem(name: "query", value: normalizedTitle))
             if let year = query.year {
                 parameters.append(URLQueryItem(name: "year", value: String(year)))
+            }
+        }
+        if query.mediaType.lowercased() == "episode" {
+            if let seasonNumber = query.seasonNumber {
+                parameters.append(URLQueryItem(name: "season_number", value: String(seasonNumber)))
+            }
+            if let episodeNumber = query.episodeNumber {
+                parameters.append(URLQueryItem(name: "episode_number", value: String(episodeNumber)))
             }
         }
         parameters.sort { $0.name < $1.name }
