@@ -72,14 +72,14 @@ final class PlaybackCoordinator: ObservableObject {
         guard isActive, let engine else { return }
         engine.pause()
         snapshot = engine.snapshot
-        reportCurrentSnapshot()
+        Task { await reportCurrentSnapshot() }
     }
 
     func resume() {
         guard isActive, let engine else { return }
         engine.play()
         snapshot = engine.snapshot
-        reportCurrentSnapshot()
+        Task { await reportCurrentSnapshot() }
     }
 
     func seek(to position: TimeInterval) async {
@@ -87,7 +87,7 @@ final class PlaybackCoordinator: ObservableObject {
         do {
             try await engine.seek(to: position)
             snapshot = engine.snapshot
-            reportCurrentSnapshot()
+            await reportCurrentSnapshot()
         } catch {
             lastError = error.localizedDescription
         }
