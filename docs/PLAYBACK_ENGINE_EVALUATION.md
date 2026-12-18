@@ -218,3 +218,15 @@ References:
 - OpenSubtitles download-link and rate-limit clarification: https://forum.opensubtitles.com/t/download-rate-limit/6415
 
 Remaining validation: verify login response shape, expired-token behavior, 401 re-authentication, download quotas, temporary-link expiry and actual subtitle payload encoding against a registered API key. Do not claim end-to-end subtitle activation until a concrete playback engine is integrated.
+
+#### OpenSubtitles download authentication clarification
+
+Further review of the current official OpenSubtitles API reference and the OpenSubtitles developer blog shows that account login is optional for ordinary subtitle downloads: an application API key can use the anonymous download allowance, while a logged-in user supplies `Authorization: Bearer <token>` so downloads count against that account's quota. The earlier implementation incorrectly made account login mandatory. It has been corrected: download requests always send `Api-Key`, and add the Bearer header only when a user session exists. The UI now labels account sign-in as optional.
+
+The login response can include `base_url`. The client now accepts only the documented API hosts (`api.opensubtitles.com` and `vip-api.opensubtitles.com`), persists the returned host alongside the account token in Keychain, and uses that host for subsequent searches/download-link requests. This avoids silently reverting VIP sessions to the default host. The temporary file URL is still fetched separately without forwarding API credentials.
+
+References:
+- Official API reference / quickstart: https://ai.opensubtitles.com/api-docs
+- Official OpenSubtitles developer blog, including anonymous download allowance and optional account login: https://blog.opensubtitles.com/opensubtitles/how-to-build-a-movie-subtitle-finder-cli-with-the-opensubtitles-api
+
+Remaining validation: verify anonymous and account download quotas, login host routing, expired-token behavior, temporary-link expiry and actual subtitle payload encoding against a registered API key.
