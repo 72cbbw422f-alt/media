@@ -284,6 +284,7 @@ struct JellyfinMediaSource: Decodable, Identifiable {
     let supportsDirectStream: Bool?
     let supportsTranscoding: Bool?
     let transcodingURL: String?
+    let transcodingContainer: String?
     let aiostreams: AIOStreamsSourceInfo?
 
     enum CodingKeys: String, CodingKey {
@@ -300,6 +301,7 @@ struct JellyfinMediaSource: Decodable, Identifiable {
         case supportsDirectStream = "SupportsDirectStream"
         case supportsTranscoding = "SupportsTranscoding"
         case transcodingURL = "TranscodingUrl"
+        case transcodingContainer = "TranscodingContainer"
         case aiostreams
     }
 }
