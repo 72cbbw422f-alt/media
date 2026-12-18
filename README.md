@@ -26,4 +26,8 @@ The repository is being established. See:
 - [Technical architecture](docs/TECHNICAL_ARCHITECTURE.md)
 - [Development roadmap](docs/ROADMAP.md)
 
-No test build is claimed yet. Playback-engine compatibility, authentication, stream selection and subtitle workflows must be validated against a real test server before an IPA is distributed.
+The initial SwiftUI shell and Jellyfin connection/catalog clients are being implemented. No test build is claimed yet. Playback-engine compatibility, authentication, stream selection and subtitle workflows must be validated against a real test server before an IPA is distributed.
+
+## Subtitle provider configuration
+
+OpenSubtitles search is implemented as a provider client. Its application API key is injected at build time through the `OPENSUBTITLES_API_KEY` environment/build setting and Info.plist key `OpenSubtitlesAPIKey`. Never commit the key to this repository. OpenSubtitles search requires an application API key; downloads have provider quotas and terms that must be respected.
