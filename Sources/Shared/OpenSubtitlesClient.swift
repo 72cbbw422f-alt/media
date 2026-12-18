@@ -33,7 +33,7 @@ struct OpenSubtitleAttributes: Decodable {
     let release: String?
     let fps: Double?
     let featureDetails: OpenSubtitleFeature?
-    let files: [OpenSubtitleFile]
+    let files: [OpenSubtitleFile]?
 
     enum CodingKeys: String, CodingKey {
         case language
