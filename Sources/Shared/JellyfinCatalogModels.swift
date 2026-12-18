@@ -18,6 +18,7 @@ struct JellyfinMediaItem: Decodable, Identifiable {
     let productionYear: Int?
     let runTimeTicks: Int?
     let genres: [String]?
+    let providerIDs: [String: String]?
     let imageTags: [String: String]?
     let userData: JellyfinUserData?
 
@@ -29,6 +30,7 @@ struct JellyfinMediaItem: Decodable, Identifiable {
         case productionYear = "ProductionYear"
         case runTimeTicks = "RunTimeTicks"
         case genres = "Genres"
+        case providerIDs = "ProviderIds"
         case imageTags = "ImageTags"
         case userData = "UserData"
     }
