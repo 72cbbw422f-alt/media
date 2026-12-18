@@ -236,6 +236,9 @@ final class PlaybackCoordinator: ObservableObject {
         guard sessionID == id else { return }
         reportingTask?.cancel()
         reportingTask = nil
+        // A completed report task belongs to the session being cleared.
+        // Do not carry its task reference into the next playback session.
+        progressReportingTask = nil
         engine = nil
         currentItem = nil
         currentSource = nil
