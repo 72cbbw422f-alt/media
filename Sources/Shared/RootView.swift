@@ -196,7 +196,7 @@ struct StudioHomeView: View {
                         }
                     }
                     Button("Koppla från server", role: .destructive) {
-                        appState.signOut()
+                        Task { await appState.signOut() }
                     }
                 }
                 .padding(20)
@@ -229,7 +229,9 @@ struct StudioHomeView: View {
                     }
                     if appState.isLoadingLibrary { ProgressView("Hämtar bibliotek…") }
                     if let error = appState.libraryError { Text(error).foregroundStyle(.red) }
-                    Button("Koppla från server", role: .destructive) { appState.signOut() }
+                    Button("Koppla från server", role: .destructive) {
+                        Task { await appState.signOut() }
+                    }
                 }
                 .padding(60)
             }
