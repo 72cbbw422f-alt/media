@@ -570,7 +570,10 @@ final class AppState: ObservableObject {
         }
     }
 
-    func signOut() {
+    func signOut() async {
+        // Finish the active Jellyfin session while the client and token still exist.
+        await playbackCoordinator.stop()
+
         KeychainStore.delete(account: "jellyfin-access-token")
         KeychainStore.delete(account: "jellyfin-server-url")
         client = nil
