@@ -88,3 +88,12 @@ Resolve these with small spikes and real-server tests before broad UI implementa
 ### Playback position reporting safeguards
 
 Jellyfin playback progress and stop endpoints expect positions in 100-nanosecond ticks. AppState now converts finite positive seconds through a shared bounded conversion helper. Negative, NaN and infinite positions become zero, and extremely large finite values are clamped before conversion so malformed engine snapshots cannot trap an integer conversion. This is defensive boundary validation; the playback engine must still provide monotonic, meaningful positions and the coordinator must avoid reporting stale snapshots after a source switch.
+
+
+### Engine-neutral playback coordinator
+
+A new `PlaybackCoordinator` owns one active playback session without importing a concrete media framework. It prepares the selected `ResolvedPlaybackSource`, starts the engine, reports the start to Jellyfin, and sends periodic progress snapshots every 15 seconds. Pause/resume and seek trigger prompt progress reports; stop sends a final progress report followed by the stopped event. Ended and failed engine states are observed by the reporting loop and close the Jellyfin session.
+
+The coordinator binds every report to the item and media source captured for that session, cancels the previous reporting task when a session ends, and checks a session UUID after suspension points to prevent stale prepare/report completions from clearing a newer session. The play method is derived from the source's DirectPlay/DirectStream/Transcode capabilities, and the engine's actual seeking capability is passed to the start report.
+
+This is an isolated lifecycle component, not yet wired to a concrete player or UI. Its callbacks must be connected to the existing AppState/JellyfinClient reporting methods when the engine integration begins. It has not been compiled or runtime-tested in Xcode; lifecycle races and background behavior still require device testing.
