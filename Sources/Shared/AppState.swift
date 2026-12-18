@@ -383,7 +383,13 @@ final class AppState: ObservableObject {
             let allowedExtensions = Set(["srt", "vtt", "ass", "ssa"])
             let proposedName = URL(fileURLWithPath: downloaded.fileName).lastPathComponent
             let fileExtension = URL(fileURLWithPath: proposedName).pathExtension.lowercased()
-            let safeExtension = allowedExtensions.contains(fileExtension) ? fileExtension : "srt"
+            guard fileExtension.isEmpty || allowedExtensions.contains(fileExtension) else {
+                throw OpenSubtitlesError.unsupportedSubtitleFormat
+            }
+            // The provider request explicitly asks for SRT. Only use that
+            // default when its response omits a filename extension; never
+            // relabel a known, unsupported format as SRT.
+            let safeExtension = fileExtension.isEmpty ? "srt" : fileExtension
             let directory = try FileManager.default.url(
                 for: .applicationSupportDirectory,
                 in: .userDomainMask,
