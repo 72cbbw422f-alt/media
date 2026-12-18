@@ -5,12 +5,16 @@ struct SubtitleSearchQuery {
     let year: Int?
     let language: String
     let mediaType: String
+    let imdbID: String?
+    let tmdbID: String?
 
-    init(title: String, year: Int? = nil, language: String = "sv", mediaType: String = "movie") {
+    init(title: String, year: Int? = nil, language: String = "sv", mediaType: String = "movie", imdbID: String? = nil, tmdbID: String? = nil) {
         self.title = title
         self.year = year
         self.language = language
         self.mediaType = mediaType
+        self.imdbID = imdbID
+        self.tmdbID = tmdbID
     }
 }
 
@@ -119,11 +123,18 @@ actor OpenSubtitlesClient {
 
         var parameters = [
             URLQueryItem(name: "languages", value: query.language.lowercased()),
-            URLQueryItem(name: "query", value: normalizedTitle),
             URLQueryItem(name: "type", value: query.mediaType.lowercased())
         ]
-        if let year = query.year {
-            parameters.append(URLQueryItem(name: "year", value: String(year)))
+        if let imdbID = query.imdbID, !imdbID.isEmpty {
+            let numericID = imdbID.lowercased().hasPrefix("tt") ? String(imdbID.dropFirst(2)) : imdbID
+            parameters.append(URLQueryItem(name: "imdb_id", value: numericID))
+        } else if let tmdbID = query.tmdbID, !tmdbID.isEmpty {
+            parameters.append(URLQueryItem(name: "tmdb_id", value: tmdbID))
+        } else {
+            parameters.append(URLQueryItem(name: "query", value: normalizedTitle))
+            if let year = query.year {
+                parameters.append(URLQueryItem(name: "year", value: String(year)))
+            }
         }
         parameters.sort { $0.name < $1.name }
 
