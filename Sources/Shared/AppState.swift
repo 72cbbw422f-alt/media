@@ -335,8 +335,12 @@ final class AppState: ObservableObject {
                 subtitleStreamIndex: subtitleStreamIndex,
                 token: accessToken
             )
+            if playbackError?.hasPrefix("Uppspelningen fortsätter, men positionen") == true {
+                playbackError = nil
+            }
         } catch {
-            // Progress reporting is best-effort; do not interrupt playback.
+            // Keep playback running, but expose a recoverable sync warning.
+            playbackError = "Uppspelningen fortsätter, men positionen kunde inte synkroniseras med Jellyfin: \(error.localizedDescription)"
         }
     }
 
