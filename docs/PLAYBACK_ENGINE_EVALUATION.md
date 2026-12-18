@@ -45,6 +45,22 @@ Risks:
 - Separate MobileVLCKit / TVVLCKit platform integration must be validated with current package distribution.
 - LGPL obligations, notices and relinking/source-distribution requirements must be reviewed before App Store release.
 
+
+### SwiftVLC (evaluated 18 December 2026)
+
+SwiftVLC is a newer Swift 6 wrapper around libVLC 4.0, with a SwiftUI `VideoView`, observable player state, typed errors, async events and a dedicated tvOS showcase: https://github.com/harflabs/SwiftVLC
+
+It is **not currently compatible with this project without a deployment/toolchain upgrade**:
+
+- Its current 1.1.0 package manifest requires Swift tools 6.3 and declares iOS 18 / tvOS 18 minimums.
+- Its README specifies Xcode 26.4 or newer.
+- This app currently targets iOS 17 / tvOS 17 and Swift 5.9 (`project.yml`).
+- The published binary archive is approximately 380 MB compressed and about 1 GB expanded, according to the project README.
+
+The Swift API is attractive, especially the SwiftUI rendering surface and modern concurrency model. However, changing the app's minimum OS versions and Swift toolchain solely to adopt this dependency would be a product compatibility decision, not a harmless implementation detail. Do not raise deployment targets or migrate the project to Swift 6.3 without explicit approval and a successful build check.
+
+**Current conclusion:** keep official VideoLAN VLCKit 4.0.0-b1 as the practical first POC candidate because its package manifest declares iOS 15 / tvOS 15 and Swift tools 5.9. Keep SwiftVLC on the watch list as a technically interesting alternative if the app later adopts iOS 18 / tvOS 18 and Swift 6.3. Neither engine is approved for production until the same stream/header/subtitle test matrix passes on both Apple platforms.
+
 ## Required proof-of-concept matrix
 
 Test the same representative stream set with both engines:
