@@ -124,6 +124,25 @@ final class PlaybackCoordinator: ObservableObject {
         }
     }
 
+    /// Reconcile the engine's current state when the app returns to the foreground.
+    /// Background transitions deliberately do not pause or stop playback: the
+    /// concrete engine and platform audio-session policy own that behavior.
+    func applicationDidBecomeActive() async {
+        guard isActive, let engine else { return }
+        let activeSessionID = sessionID
+        let refreshedSnapshot = engine.snapshot
+        guard sessionID == activeSessionID else { return }
+
+        switch refreshedSnapshot.status {
+        case .ready, .playing, .paused:
+            snapshot = refreshedSnapshot
+            await reportCurrentSnapshot()
+        case .idle, .preparing, .ended, .failed:
+            // Do not send a potentially stale position for a non-playing state.
+            snapshot = refreshedSnapshot
+        }
+    }
+
     func stop(failed: Bool = false) async {
         // Explicit stop cancels any start request that is still waiting for a
         // previous session to finish.
