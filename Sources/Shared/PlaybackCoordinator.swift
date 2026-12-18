@@ -19,6 +19,7 @@ final class PlaybackCoordinator: ObservableObject {
     private var currentPlayMethod = "DirectPlay"
     private var currentPlaySessionID: String?
     private var reportingTask: Task<Void, Never>?
+    private var progressReportingTask: Task<Void, Never>?
     private var stoppingTask: Task<Void, Never>?
     private var requestedStartID = UUID()
     private var sessionID = UUID()
@@ -132,8 +133,12 @@ final class PlaybackCoordinator: ObservableObject {
         let playMethod = currentPlayMethod
         let playSessionID = currentPlaySessionID
 
+        let pendingProgressReport = progressReportingTask
         let task = Task { @MainActor [weak self] in
             guard let self else { return }
+            // Let any already-started report finish before sending the final
+            // progress and stopped events for this session.
+            await pendingProgressReport?.value
             if let item, let source {
                 activeEngine?.pause()
                 if let activeEngine {
@@ -191,15 +196,23 @@ final class PlaybackCoordinator: ObservableObject {
         let reportSessionID = sessionID
         snapshot = engine.snapshot
         let reportSnapshot = snapshot
-        await reportProgress(
-            item, source, reportSnapshot.position,
-            reportSnapshot.status == .paused, currentPlayMethod,
-            reportSnapshot.selectedAudioStreamIndex, reportSnapshot.selectedSubtitleStreamIndex,
-            currentPlaySessionID
-        )
-        // A report may suspend while the user switches sources. Never let a
-        // late completion mutate the newly active session's state.
-        guard sessionID == reportSessionID else { return }
+        let playMethod = currentPlayMethod
+        let playSessionID = currentPlaySessionID
+        let previousReport = progressReportingTask
+        let nextReport = Task { @MainActor [weak self] in
+            // Preserve event order: pause/resume/seek and periodic snapshots
+            // must never overtake an earlier Jellyfin progress request.
+            await previousReport?.value
+            guard let self, self.sessionID == reportSessionID else { return }
+            await self.reportProgress(
+                item, source, reportSnapshot.position,
+                reportSnapshot.status == .paused, playMethod,
+                reportSnapshot.selectedAudioStreamIndex, reportSnapshot.selectedSubtitleStreamIndex,
+                playSessionID
+            )
+        }
+        progressReportingTask = nextReport
+        await nextReport.value
     }
 
     private func clearSession(ifMatching id: UUID) {
