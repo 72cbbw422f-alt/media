@@ -307,6 +307,8 @@ struct MediaDetailView: View {
     @Environment(\.colorScheme) private var colorScheme
     @State private var selectedSourceID: String?
     @State private var subtitleLanguage = "sv"
+    @State private var subtitleProviderUsername = ""
+    @State private var subtitleProviderPassword = ""
 
     private var isSeries: Bool { item.type == "Series" }
     private var isPlayableItem: Bool { item.type == "Movie" || item.type == "Episode" }
@@ -546,6 +548,53 @@ struct MediaDetailView: View {
                             if track.isHearingImpaired == true { Text("SDH").font(.caption2) }
                         }
                     }
+                }
+                if !appState.isSubtitleProviderAuthenticated {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("OpenSubtitles-konto")
+                            .font(.subheadline.weight(.semibold))
+                        Text("Sökning fungerar utan konto. Inloggning krävs för att hämta undertextfiler.")
+                            .font(.caption)
+                            .foregroundStyle(StudioTheme.secondaryText(for: colorScheme))
+                        TextField("Användarnamn eller e-post", text: $subtitleProviderUsername)
+                            .textInputAutocapitalization(.never)
+                            .autocorrectionDisabled()
+                            .textFieldStyle(.roundedBorder)
+                        SecureField("Lösenord", text: $subtitleProviderPassword)
+                            .textFieldStyle(.roundedBorder)
+                        Button {
+                            Task {
+                                await appState.authenticateSubtitleProvider(
+                                    username: subtitleProviderUsername,
+                                    password: subtitleProviderPassword
+                                )
+                                if appState.isSubtitleProviderAuthenticated {
+                                    subtitleProviderPassword = ""
+                                }
+                            }
+                        } label: {
+                            HStack {
+                                if appState.isAuthenticatingSubtitleProvider { ProgressView() }
+                                Text("Logga in för nedladdning")
+                            }
+                        }
+                        .disabled(
+                            appState.isAuthenticatingSubtitleProvider ||
+                            subtitleProviderUsername.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ||
+                            subtitleProviderPassword.isEmpty
+                        )
+                    }
+                    .padding(12)
+                    .background(StudioTheme.elevated(for: colorScheme), in: RoundedRectangle(cornerRadius: 12))
+                } else {
+                    Label("OpenSubtitles är anslutet", systemImage: "checkmark.circle.fill")
+                        .font(.caption)
+                        .foregroundStyle(StudioTheme.accent)
+                }
+                if let accountStatus = appState.subtitleProviderAccountStatus {
+                    Text(accountStatus)
+                        .font(.caption)
+                        .foregroundStyle(StudioTheme.secondaryText(for: colorScheme))
                 }
                 HStack {
                     Text("Sök språk")
