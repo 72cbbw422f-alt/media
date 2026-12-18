@@ -234,6 +234,14 @@ final class AppState: ObservableObject {
         }
     }
 
+    /// Convert seconds to Jellyfin's 100-nanosecond ticks without trapping
+    /// on NaN, infinity, negative values or values outside Int64's range.
+    private static func playbackPositionTicks(_ position: TimeInterval) -> Int64 {
+        guard position.isFinite, position > 0 else { return 0 }
+        let maximumSeconds = Double(Int64.max) / 10_000_000
+        return Int64(min(position, maximumSeconds) * 10_000_000)
+    }
+
     func reportPlaybackStarted(for item: JellyfinMediaItem, source: JellyfinMediaSource, playMethod: String) async {
         guard let client, let accessToken else { return }
         do {
@@ -261,7 +269,7 @@ final class AppState: ObservableObject {
         subtitleStreamIndex: Int? = nil
     ) async {
         guard let client, let accessToken else { return }
-        let ticks = Int64(max(0, position) * 10_000_000)
+        let ticks = Self.playbackPositionTicks(position)
         do {
             try await client.reportPlaybackProgress(
                 itemID: item.id,
@@ -286,7 +294,7 @@ final class AppState: ObservableObject {
         failed: Bool = false
     ) async {
         guard let client, let accessToken else { return }
-        let ticks = Int64(max(0, position) * 10_000_000)
+        let ticks = Self.playbackPositionTicks(position)
         do {
             try await client.reportPlaybackStopped(
                 itemID: item.id,
