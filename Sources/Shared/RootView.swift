@@ -55,18 +55,13 @@ struct ConnectionView: View {
                             .tracking(1.5)
                             .foregroundStyle(StudioTheme.secondaryText(for: colorScheme))
                         field("Serveradress", text: $appState.serverURL, prompt: "https://din-server.se")
-                            .textInputAutocapitalization(.never)
-                            .keyboardType(.URL)
                         field("Användarnamn", text: $appState.username, prompt: "Ditt användarnamn")
-                            .textInputAutocapitalization(.never)
                         SecureField("Lösenord", text: $password)
                             .textFieldStyle(.plain)
                             .padding(13)
                             .background(StudioTheme.elevated(for: colorScheme), in: RoundedRectangle(cornerRadius: 10))
                         if let error = appState.errorMessage {
-                            Text(error)
-                                .font(.footnote)
-                                .foregroundStyle(.red)
+                            Text(error).font(.footnote).foregroundStyle(.red)
                         }
                         Button {
                             Task { await appState.connect(password: password) }
@@ -112,6 +107,10 @@ struct ConnectionView: View {
                 .textFieldStyle(.plain)
                 .padding(13)
                 .background(StudioTheme.elevated(for: colorScheme), in: RoundedRectangle(cornerRadius: 10))
+                #if os(iOS)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+                #endif
         }
     }
 }
@@ -131,38 +130,67 @@ struct StudioHomeView: View {
     private var phoneHome: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 24) {
+                VStack(alignment: .leading, spacing: 26) {
                     header
                     VStack(alignment: .leading, spacing: 8) {
                         Text("DIN FILMVÄRLD")
                             .font(.caption.weight(.semibold))
                             .tracking(2)
                             .foregroundStyle(StudioTheme.secondaryText(for: colorScheme))
-                        Text("Allt börjar här.")
-                            .font(.system(size: 34, weight: .regular, design: .serif))
-                        Text("Ditt bibliotek är anslutet. Nästa steg är att hämta kataloger och tillgängliga titlar från servern.")
+                        Text("Välkommen tillbaka.")
+                            .font(.system(size: 32, weight: .regular, design: .serif))
+                        Text(appState.serverName ?? "Jellyfin")
+                            .font(.subheadline)
                             .foregroundStyle(StudioTheme.secondaryText(for: colorScheme))
                     }
-                    StudioCard {
-                        Label("Serveranslutning aktiv", systemImage: "checkmark.circle.fill")
-                            .foregroundStyle(.green)
-                        Text(appState.serverName ?? "Jellyfin")
-                            .font(.title3.weight(.medium))
-                        if let version = appState.aiostreamsVersion {
-                            Text("AIOStreams \(version)")
-                                .font(.caption)
+
+                    if appState.isLoadingLibrary && appState.mediaItems.isEmpty {
+                        HStack(spacing: 12) {
+                            ProgressView()
+                            Text("Hämtar ditt bibliotek…")
                                 .foregroundStyle(StudioTheme.secondaryText(for: colorScheme))
                         }
+                        .padding(.vertical, 18)
                     }
-                    HStack(spacing: 12) {
-                        featureCard("Filmer", symbol: "film")
-                        featureCard("Serier", symbol: "tv")
+
+                    if let error = appState.libraryError {
+                        StudioCard {
+                            Label("Biblioteket kunde inte hämtas", systemImage: "exclamationmark.triangle")
+                                .font(.headline)
+                            Text(error)
+                                .font(.footnote)
+                                .foregroundStyle(StudioTheme.secondaryText(for: colorScheme))
+                            Button("Försök igen") { Task { await appState.loadLibrary() } }
+                                .padding(.top, 4)
+                        }
                     }
+
+                    if !appState.continueWatching.isEmpty {
+                        mediaSection("Fortsätt titta", items: appState.continueWatching)
+                    }
+                    if !appState.movies.isEmpty {
+                        mediaSection("Filmer", items: appState.movies)
+                    }
+                    if !appState.series.isEmpty {
+                        mediaSection("Serier", items: appState.series)
+                    }
+                    if !appState.isLoadingLibrary && appState.mediaItems.isEmpty && appState.libraryError == nil {
+                        StudioCard {
+                            VStack(alignment: .leading, spacing: 8) {
+                                Text("Biblioteket är tomt")
+                                    .font(.headline)
+                                Text("Servern svarade, men inga film- eller serieposter returnerades för den här användaren.")
+                                    .font(.subheadline)
+                                    .foregroundStyle(StudioTheme.secondaryText(for: colorScheme))
+                            }
+                        }
+                    }
+
                     StudioCard {
                         VStack(alignment: .leading, spacing: 8) {
                             Label("Undertexter", systemImage: "captions.bubble")
                                 .font(.headline)
-                            Text("Sök efter externa undertexter direkt från spelaren när vi har kopplat in katalogen och uppspelningsmotorn.")
+                            Text("Undertextssökning byggs som en del av spelarens uppspelningsmeny.")
                                 .font(.subheadline)
                                 .foregroundStyle(StudioTheme.secondaryText(for: colorScheme))
                         }
@@ -175,26 +203,35 @@ struct StudioHomeView: View {
             }
             .background(StudioTheme.canvas(for: colorScheme))
             .toolbar(.hidden, for: .navigationBar)
+            .refreshable { await appState.loadLibrary() }
         }
     }
 
     private var tvHome: some View {
-        HStack(spacing: 40) {
-            VStack(alignment: .leading, spacing: 24) {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 32) {
                 header
-                Text("Allt börjar här.")
-                    .font(.system(size: 48, weight: .regular, design: .serif))
-                Text("Din server är ansluten. Bibliotek och uppspelning byggs nu.")
-                    .foregroundStyle(StudioTheme.secondaryText(for: colorScheme))
-                StudioCard {
-                    Label("Serveranslutning aktiv", systemImage: "checkmark.circle.fill")
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("Välkommen tillbaka.")
+                        .font(.system(size: 48, weight: .regular, design: .serif))
                     Text(appState.serverName ?? "Jellyfin")
+                        .foregroundStyle(StudioTheme.secondaryText(for: colorScheme))
                 }
+                if !appState.continueWatching.isEmpty {
+                    mediaSection("Fortsätt titta", items: appState.continueWatching)
+                }
+                if !appState.movies.isEmpty {
+                    mediaSection("Filmer", items: appState.movies)
+                }
+                if !appState.series.isEmpty {
+                    mediaSection("Serier", items: appState.series)
+                }
+                if appState.isLoadingLibrary { ProgressView("Hämtar bibliotek…") }
+                if let error = appState.libraryError { Text(error).foregroundStyle(.red) }
                 Button("Koppla från server", role: .destructive) { appState.signOut() }
             }
-            Spacer()
+            .padding(60)
         }
-        .padding(60)
     }
 
     private var header: some View {
@@ -209,21 +246,48 @@ struct StudioHomeView: View {
                     .foregroundStyle(StudioTheme.secondaryText(for: colorScheme))
             }
             Spacer()
-            Image(systemName: "magnifyingglass")
-                .font(.title3)
+            Text("STUDIO")
+                .font(.caption.weight(.medium))
+                .tracking(2)
+                .foregroundStyle(StudioTheme.secondaryText(for: colorScheme))
         }
     }
 
-    private func featureCard(_ title: String, symbol: String) -> some View {
-        StudioCard {
-            VStack(alignment: .leading, spacing: 12) {
-                Image(systemName: symbol).font(.title2)
-                Text(title).font(.headline)
-                Text("Kommer snart")
-                    .font(.caption)
+    private func mediaSection(_ title: String, items: [JellyfinMediaItem]) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                Text(title)
+                    .font(.system(size: 21, weight: .regular, design: .serif))
+                Spacer()
+                Text("\(items.count)")
+                    .font(.caption.monospacedDigit())
                     .foregroundStyle(StudioTheme.secondaryText(for: colorScheme))
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(alignment: .top, spacing: 12) {
+                    ForEach(items) { item in
+                        VStack(alignment: .leading, spacing: 6) {
+                            RoundedRectangle(cornerRadius: 9, style: .continuous)
+                                .fill(StudioTheme.elevated(for: colorScheme))
+                                .aspectRatio(2 / 3, contentMode: .fit)
+                                .overlay {
+                                    Image(systemName: item.type == "Series" ? "tv" : "film")
+                                        .font(.title2)
+                                        .foregroundStyle(StudioTheme.secondaryText(for: colorScheme))
+                                }
+                            Text(item.name)
+                                .font(.caption.weight(.medium))
+                                .lineLimit(2)
+                            if let year = item.productionYear {
+                                Text(String(year))
+                                    .font(.caption2)
+                                    .foregroundStyle(StudioTheme.secondaryText(for: colorScheme))
+                            }
+                        }
+                        .frame(width: 112, alignment: .leading)
+                    }
+                }
+            }
         }
     }
 }
