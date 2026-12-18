@@ -180,6 +180,94 @@ actor JellyfinClient {
         )
     }
 
+    func reportPlaybackStart(
+        itemID: String,
+        mediaSourceID: String,
+        playSessionID: String?,
+        playMethod: String,
+        canSeek: Bool,
+        token: String
+    ) async throws {
+        let body = try JSONEncoder().encode(PlaybackStartReport(
+            itemID: itemID,
+            mediaSourceID: mediaSourceID,
+            playSessionID: playSessionID,
+            playMethod: playMethod,
+            canSeek: canSeek
+        ))
+        try await requestNoContent(path: "/Sessions/Playing", token: token, body: body)
+    }
+
+    func reportPlaybackProgress(
+        itemID: String,
+        mediaSourceID: String,
+        playSessionID: String?,
+        positionTicks: Int64,
+        isPaused: Bool,
+        playMethod: String,
+        audioStreamIndex: Int?,
+        subtitleStreamIndex: Int?,
+        token: String
+    ) async throws {
+        let body = try JSONEncoder().encode(PlaybackProgressReport(
+            itemID: itemID,
+            mediaSourceID: mediaSourceID,
+            playSessionID: playSessionID,
+            positionTicks: positionTicks,
+            isPaused: isPaused,
+            playMethod: playMethod,
+            audioStreamIndex: audioStreamIndex,
+            subtitleStreamIndex: subtitleStreamIndex
+        ))
+        try await requestNoContent(path: "/Sessions/Playing/Progress", token: token, body: body)
+    }
+
+    func reportPlaybackStopped(
+        itemID: String,
+        mediaSourceID: String,
+        playSessionID: String?,
+        positionTicks: Int64,
+        failed: Bool,
+        token: String
+    ) async throws {
+        let body = try JSONEncoder().encode(PlaybackStopReport(
+            itemID: itemID,
+            mediaSourceID: mediaSourceID,
+            playSessionID: playSessionID,
+            positionTicks: positionTicks,
+            failed: failed
+        ))
+        try await requestNoContent(path: "/Sessions/Playing/Stopped", token: token, body: body)
+    }
+
+    private func requestNoContent(path: String, token: String, body: Data) async throws {
+        guard var components = URLComponents(url: baseURL, resolvingAgainstBaseURL: false) else {
+            throw JellyfinClientError.invalidURL
+        }
+        let basePath = components.path.hasSuffix("/") ? String(components.path.dropLast()) : components.path
+        components.path = basePath + (path.hasPrefix("/") ? path : "/" + path)
+        guard let url = components.url else { throw JellyfinClientError.invalidURL }
+
+        var request = URLRequest(url: url)
+        request.httpMethod = "POST"
+        request.httpBody = body
+        request.timeoutInterval = 30
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.setValue(
+            "MediaBrowser Client="\\(clientName)", Device="Apple", DeviceId="watchlist-player-device", Version="\\(clientVersion)"",
+            forHTTPHeaderField: "X-Emby-Authorization"
+        )
+        request.setValue(token, forHTTPHeaderField: "X-Emby-Token")
+
+        let (data, response) = try await session.data(for: request)
+        guard let http = response as? HTTPURLResponse else { throw JellyfinClientError.invalidResponse }
+        guard (200..<300).contains(http.statusCode) else {
+            let message = (try? JSONSerialization.jsonObject(with: data) as? [String: Any])?["Message"] as? String ?? ""
+            throw JellyfinClientError.httpError(http.statusCode, message)
+        }
+    }
+
     private func request<T: Decodable>(
         path: String,
         method: String,
@@ -368,5 +456,60 @@ struct JellyfinMediaStream: Decodable, Identifiable {
         case profile = "Profile"
         case colorTransfer = "ColorTransfer"
         case colorPrimaries = "ColorPrimaries"
+    }
+}
+
+
+private struct PlaybackStartReport: Encodable {
+    let itemID: String
+    let mediaSourceID: String
+    let playSessionID: String?
+    let playMethod: String
+    let canSeek: Bool
+
+    enum CodingKeys: String, CodingKey {
+        case itemID = "ItemId"
+        case mediaSourceID = "MediaSourceId"
+        case playSessionID = "PlaySessionId"
+        case playMethod = "PlayMethod"
+        case canSeek = "CanSeek"
+    }
+}
+
+private struct PlaybackProgressReport: Encodable {
+    let itemID: String
+    let mediaSourceID: String
+    let playSessionID: String?
+    let positionTicks: Int64
+    let isPaused: Bool
+    let playMethod: String
+    let audioStreamIndex: Int?
+    let subtitleStreamIndex: Int?
+
+    enum CodingKeys: String, CodingKey {
+        case itemID = "ItemId"
+        case mediaSourceID = "MediaSourceId"
+        case playSessionID = "PlaySessionId"
+        case positionTicks = "PositionTicks"
+        case isPaused = "IsPaused"
+        case playMethod = "PlayMethod"
+        case audioStreamIndex = "AudioStreamIndex"
+        case subtitleStreamIndex = "SubtitleStreamIndex"
+    }
+}
+
+private struct PlaybackStopReport: Encodable {
+    let itemID: String
+    let mediaSourceID: String
+    let playSessionID: String?
+    let positionTicks: Int64
+    let failed: Bool
+
+    enum CodingKeys: String, CodingKey {
+        case itemID = "ItemId"
+        case mediaSourceID = "MediaSourceId"
+        case playSessionID = "PlaySessionId"
+        case positionTicks = "PositionTicks"
+        case failed = "Failed"
     }
 }
