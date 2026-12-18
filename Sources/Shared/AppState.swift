@@ -19,6 +19,9 @@ final class AppState: ObservableObject {
     @Published var continueWatching: [JellyfinMediaItem] = []
     @Published var selectedSources: [JellyfinMediaSource] = []
     @Published var selectedSubtitleTracks: [JellyfinMediaStream] = []
+    @Published var externalSubtitleResults: [OpenSubtitleRecord] = []
+    @Published var isSearchingExternalSubtitles = false
+    @Published var subtitleSearchError: String?
     @Published var preferredAppearance = "system"
 
     private var accessToken: String?
@@ -128,6 +131,32 @@ final class AppState: ObservableObject {
         }
     }
 
+
+    func searchExternalSubtitles(for item: JellyfinMediaItem, language: String = "sv") async {
+        isSearchingExternalSubtitles = true
+        subtitleSearchError = nil
+        externalSubtitleResults = []
+        defer { isSearchingExternalSubtitles = false }
+
+        let apiKey = Bundle.main.object(forInfoDictionaryKey: "OpenSubtitlesAPIKey") as? String ?? ""
+        do {
+            let provider = try OpenSubtitlesClient(apiKey: apiKey)
+            let mediaType = item.type == "Movie" ? "movie" : "all"
+            let query = SubtitleSearchQuery(
+                title: item.name,
+                year: item.productionYear,
+                language: language,
+                mediaType: mediaType
+            )
+            externalSubtitleResults = try await provider.search(query)
+            if externalSubtitleResults.isEmpty {
+                subtitleSearchError = "Inga undertexter hittades på det valda språket."
+            }
+        } catch {
+            subtitleSearchError = error.localizedDescription
+        }
+    }
+
     func signOut() {
         KeychainStore.delete(account: "jellyfin-access-token")
         KeychainStore.delete(account: "jellyfin-server-url")
@@ -138,6 +167,7 @@ final class AppState: ObservableObject {
         continueWatching = []
         selectedSources = []
         selectedSubtitleTracks = []
+        externalSubtitleResults = []
         isAuthenticated = false
         serverName = nil
         serverVersion = nil
