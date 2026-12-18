@@ -108,3 +108,9 @@ The Jellyfin `PlaySessionId` is captured from the resolved source at session sta
 Progress reports are serialized per session so pause/resume/seek and periodic snapshots cannot overtake one another. Teardown waits for an in-flight progress request before sending the final progress and stopped events. Concurrent stop requests share one teardown task, and superseded start requests are discarded. Engine startup now requires a ready/playing snapshot after prepare; failed or invalid startup states trigger engine cleanup before the failed stop report. Progress-report failures remain non-fatal to playback but are surfaced as a recoverable sync warning in AppState; no automatic retry is attempted because duplicate lifecycle POSTs must not be assumed idempotent.
 
 This wiring is still engine-injected and is not connected to a concrete UI player. It remains uncompiled and untested in Xcode; overlapping start/stop calls, app backgrounding, and actual Jellyfin server behavior require device verification.
+
+### Foreground reconciliation
+
+The SwiftUI root observes the scene phase and notifies the playback coordinator when the app becomes active. On return, the coordinator reads a fresh engine snapshot and reports progress only for ready, playing or paused states. Idle, preparing, ended and failed snapshots are not sent as progress, avoiding a stale position being attached to a live Jellyfin session.
+
+Background transitions intentionally do not pause or stop playback. Background audio entitlement, audio-session configuration, interruptions and actual continued playback belong to the concrete platform engine and must be validated on physical iOS/tvOS hardware. Foreground reconciliation is defensive state synchronization, not proof that background playback or automatic reconnection works.
