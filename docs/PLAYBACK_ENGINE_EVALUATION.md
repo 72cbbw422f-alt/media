@@ -6,6 +6,10 @@ No playback engine is locked yet. The app must support direct AIOStreams links, 
 
 ## Current technical findings (18 December 2026)
 
+- VideoLAN's upstream repository now contains an official Swift Package manifest for a unified `VLCKit` binary target. The manifest declares iOS 15 and tvOS 15 minimums, so it is compatible with this project's iOS/tvOS 17 deployment targets at the platform-declaration level: https://github.com/videolan/vlckit/blob/master/Package.swift
+- The upstream manifest currently points to a VideoLAN-hosted binary archive dated 17 December 2026 and includes a SHA-256 checksum. The latest upstream commit labels this distribution `4.0.0-b1`: https://github.com/videolan/vlckit/commit/56354b86dcb3a2d0900f9d70fb9a5f725211260d
+- This removes the earlier need to depend on third-party Swift Package wrappers for basic SPM integration. It does **not** prove that the package resolves in XcodeGen, that the binary contains every simulator/device slice we need, or that playback behavior is correct. The package is a beta and must be treated as a proof-of-concept dependency until compiled and tested on a Mac.
+
 - Apple's AVFoundation documentation describes AVPlayer as supporting local/remote file assets and HLS. It does not promise broad container coverage: https://developer.apple.com/documentation/avfoundation/avplayer/
 - Apple staff explicitly stated that `AVURLAssetHTTPHeaderFieldsKey` is not a supported API. Do not ship an AVPlayer implementation that depends on it: https://developer.apple.com/forums/thread/671139
 - VideoLAN's official VLCKit project targets iOS and tvOS and documents broader format/subtitle use cases. Its published license is LGPL-2.1-or-later: https://github.com/videolan/vlckit
@@ -66,10 +70,10 @@ Select the engine only after tests against the user's actual AIOStreams endpoint
 
 ## First implementation spike (not yet run)
 
-1. Pin one official VideoLAN VLCKit release/package and verify that it supplies compatible iOS and tvOS binary slices for the project's deployment targets.
+1. Pin the official VideoLAN SPM distribution (currently 4.0.0-b1) to an immutable upstream revision or release. Verify its downloaded XCFramework contains iOS device + simulator and tvOS device + simulator slices for the project's deployment targets.
 2. Build the smallest iOS and tvOS proof-of-concept screens with one VLC player each; do not integrate the library into the production target until both compile.
 3. Play a controlled HTTPS test stream that requires a custom header. Confirm the header reaches the initial request, redirects and every HLS/DASH child request where applicable. Use a disposable test token and never log header values.
 4. Test external SRT and ASS files, audio/subtitle track selection, seeking, pause/resume, background interruption and tvOS remote focus.
 5. Record exact package version, binary size, device/OS versions and results. Then decide whether VLCKit alone is sufficient or whether AVPlayer adds a measurable benefit.
 
-No package dependency is added to `project.yml` until this spike is completed. This avoids committing an unverified binary dependency to both targets.
+Do not add the beta package to `project.yml` until a Mac/Xcode resolution-and-build check is available. If the project is moved to Apple/Xcode before that, first add the official package in a dedicated dependency-only commit, resolve it for both targets, and verify all four required binary slices. This avoids silently making both app targets unbuildable.
