@@ -63,7 +63,10 @@ enum PlaybackSourceResolver {
         guard let resolved = URL(string: rawAddress, relativeTo: server)?.absoluteURL,
               let resolvedScheme = resolved.scheme?.lowercased(),
               ["http", "https"].contains(resolvedScheme),
-              resolved.host != nil else {
+              resolved.host != nil,
+              resolved.user == nil,
+              resolved.password == nil,
+              resolved.fragment == nil else {
             throw PlaybackSourceResolutionError.unsupportedAddress
         }
 
