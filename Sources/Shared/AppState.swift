@@ -259,6 +259,27 @@ final class AppState: ObservableObject {
         }
     }
 
+    /// Resolve the selected Jellyfin source and hand it to the shared
+    /// coordinator. The concrete engine is injected by the platform player layer.
+    func startPlayback(
+        for item: JellyfinMediaItem,
+        source: JellyfinMediaSource,
+        using engine: PlaybackEngine
+    ) async {
+        preparePlaybackSource(for: item, source: source)
+        guard let resolvedPlaybackSource else { return }
+        await playbackCoordinator.start(
+            item: item,
+            source: source,
+            resolvedSource: resolvedPlaybackSource,
+            using: engine
+        )
+    }
+
+    func stopPlayback(failed: Bool = false) async {
+        await playbackCoordinator.stop(failed: failed)
+    }
+
     /// Convert seconds to Jellyfin's 100-nanosecond ticks without trapping
     /// on NaN, infinity, negative values or values outside Int64's range.
     private static func playbackPositionTicks(_ position: TimeInterval) -> Int64 {
@@ -272,14 +293,14 @@ final class AppState: ObservableObject {
         source: JellyfinMediaSource,
         playMethod: String,
         canSeek: Bool = true,
-        playSessionID: String? = nil
+        playSessionID: String?
     ) async {
         guard let client, let accessToken else { return }
         do {
             try await client.reportPlaybackStart(
                 itemID: item.id,
                 mediaSourceID: source.id,
-                playSessionID: playSessionID ?? playbackPlaySessionID,
+                playSessionID: playSessionID,
                 playMethod: playMethod,
                 canSeek: canSeek,
                 token: accessToken
@@ -298,7 +319,7 @@ final class AppState: ObservableObject {
         playMethod: String,
         audioStreamIndex: Int? = nil,
         subtitleStreamIndex: Int? = nil,
-        playSessionID: String? = nil
+        playSessionID: String?
     ) async {
         guard let client, let accessToken else { return }
         let ticks = Self.playbackPositionTicks(position)
@@ -306,7 +327,7 @@ final class AppState: ObservableObject {
             try await client.reportPlaybackProgress(
                 itemID: item.id,
                 mediaSourceID: source.id,
-                playSessionID: playSessionID ?? playbackPlaySessionID,
+                playSessionID: playSessionID,
                 positionTicks: ticks,
                 isPaused: isPaused,
                 playMethod: playMethod,
@@ -324,7 +345,7 @@ final class AppState: ObservableObject {
         source: JellyfinMediaSource,
         position: TimeInterval,
         failed: Bool = false,
-        playSessionID: String? = nil
+        playSessionID: String?
     ) async {
         guard let client, let accessToken else { return }
         let ticks = Self.playbackPositionTicks(position)
@@ -332,7 +353,7 @@ final class AppState: ObservableObject {
             try await client.reportPlaybackStopped(
                 itemID: item.id,
                 mediaSourceID: source.id,
-                playSessionID: playSessionID ?? playbackPlaySessionID,
+                playSessionID: playSessionID,
                 positionTicks: ticks,
                 failed: failed,
                 token: accessToken
