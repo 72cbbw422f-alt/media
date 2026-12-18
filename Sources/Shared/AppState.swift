@@ -280,6 +280,10 @@ final class AppState: ObservableObject {
         await playbackCoordinator.stop(failed: failed)
     }
 
+    func applicationDidBecomeActive() async {
+        await playbackCoordinator.applicationDidBecomeActive()
+    }
+
     /// Convert seconds to Jellyfin's 100-nanosecond ticks without trapping
     /// on NaN, infinity, negative values or values outside Int64's range.
     private static func playbackPositionTicks(_ position: TimeInterval) -> Int64 {
