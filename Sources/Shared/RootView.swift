@@ -444,12 +444,15 @@ struct MediaDetailView: View {
                         .foregroundStyle(StudioTheme.secondaryText(for: colorScheme))
                 }
 
-                ForEach(Array(appState.selectedSources.enumerated()), id: \.element.id) { index, source in
+                ForEach(appState.selectedSources) { source in
                     Button {
                         selectedSourceID = source.id
                         Task { await appState.loadSubtitleTracks(for: item, source: source) }
                     } label: {
-                        versionRow(source, index: index)
+                        versionRow(
+                            source,
+                            index: appState.selectedSources.firstIndex(where: { $0.id == source.id }) ?? 0
+                        )
                     }
                     .buttonStyle(.plain)
                 }
@@ -507,6 +510,29 @@ struct MediaDetailView: View {
                     .font(.caption2)
                     .foregroundStyle(StudioTheme.secondaryText(for: colorScheme))
                     .lineLimit(2)
+            }
+            let videoTracks = source.mediaStreams?.filter { $0.type?.lowercased() == "video" } ?? []
+            let audioTracks = source.mediaStreams?.filter { $0.type?.lowercased() == "audio" } ?? []
+            ForEach(videoTracks) { track in
+                metadataLine([
+                    "Video",
+                    track.codec?.uppercased(),
+                    track.profile,
+                    track.width.flatMap { width in track.height.map { "\(width)×\($0)" } },
+                    track.colorTransfer,
+                    track.colorPrimaries
+                ])
+            }
+            ForEach(audioTracks) { track in
+                metadataLine([
+                    "Ljud",
+                    track.displayTitle,
+                    track.language,
+                    track.codec?.uppercased(),
+                    track.channels.map { "\($0) ch" },
+                    track.channelLayout,
+                    track.bitRate.map { "\(Int(Double($0) / 1000)) kb/s" }
+                ])
             }
             HStack {
                 if let size = source.size {
