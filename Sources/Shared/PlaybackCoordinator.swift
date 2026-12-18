@@ -19,6 +19,8 @@ final class PlaybackCoordinator: ObservableObject {
     private var currentPlayMethod = "DirectPlay"
     private var currentPlaySessionID: String?
     private var reportingTask: Task<Void, Never>?
+    private var stoppingTask: Task<Void, Never>?
+    private var requestedStartID = UUID()
     private var sessionID = UUID()
 
     init(
@@ -39,7 +41,10 @@ final class PlaybackCoordinator: ObservableObject {
         resolvedSource: ResolvedPlaybackSource,
         using engine: PlaybackEngine
     ) async {
-        await stop()
+        let startRequestID = UUID()
+        requestedStartID = startRequestID
+        await stopCurrentSession()
+        guard requestedStartID == startRequestID else { return }
 
         let newSessionID = UUID()
         sessionID = newSessionID
@@ -102,31 +107,56 @@ final class PlaybackCoordinator: ObservableObject {
     }
 
     func stop(failed: Bool = false) async {
+        // Explicit stop cancels any start request that is still waiting for a
+        // previous session to finish.
+        requestedStartID = UUID()
+        await stopCurrentSession(failed: failed)
+    }
+
+    private func stopCurrentSession(failed: Bool = false) async {
+        // MainActor methods are re-entrant across await. Share one teardown
+        // task so simultaneous stop requests cannot report/stop twice.
+        if let stoppingTask {
+            await stoppingTask.value
+            return
+        }
+
         let stoppingSessionID = UUID()
         sessionID = stoppingSessionID
         reportingTask?.cancel()
         reportingTask = nil
 
-        guard let item = currentItem, let source = currentSource else {
-            if let engine { await engine.stop() }
-            clearSession(ifMatching: stoppingSessionID)
-            return
-        }
-
+        let item = currentItem
+        let source = currentSource
         let activeEngine = engine
-        activeEngine?.pause()
-        if let activeEngine {
-            snapshot = activeEngine.snapshot
-            await reportProgress(
-                item, source, snapshot.position,
-                snapshot.status == .paused, currentPlayMethod,
-                snapshot.selectedAudioStreamIndex, snapshot.selectedSubtitleStreamIndex,
-                currentPlaySessionID
-            )
-            await activeEngine.stop()
+        let playMethod = currentPlayMethod
+        let playSessionID = currentPlaySessionID
+
+        let task = Task { @MainActor [weak self] in
+            guard let self else { return }
+            if let item, let source {
+                activeEngine?.pause()
+                if let activeEngine {
+                    self.snapshot = activeEngine.snapshot
+                    await self.reportProgress(
+                        item, source, self.snapshot.position,
+                        self.snapshot.status == .paused, playMethod,
+                        self.snapshot.selectedAudioStreamIndex, self.snapshot.selectedSubtitleStreamIndex,
+                        playSessionID
+                    )
+                    await activeEngine.stop()
+                }
+                await self.reportStopped(item, source, self.snapshot.position, failed, playSessionID)
+            } else if let activeEngine {
+                await activeEngine.stop()
+            }
+            self.clearSession(ifMatching: stoppingSessionID)
         }
-        await reportStopped(item, source, snapshot.position, failed, currentPlaySessionID)
-        clearSession(ifMatching: stoppingSessionID)
+        stoppingTask = task
+        await task.value
+        if stoppingTask === task {
+            stoppingTask = nil
+        }
     }
 
     private func startReporting(for id: UUID) {
