@@ -9,21 +9,22 @@ final class PlaybackCoordinator: ObservableObject {
     @Published private(set) var isActive = false
     @Published private(set) var lastError: String?
 
-    private let reportStarted: (JellyfinMediaItem, JellyfinMediaSource, String, Bool) async -> Void
-    private let reportProgress: (JellyfinMediaItem, JellyfinMediaSource, TimeInterval, Bool, String, Int?, Int?) async -> Void
-    private let reportStopped: (JellyfinMediaItem, JellyfinMediaSource, TimeInterval, Bool) async -> Void
+    private let reportStarted: (JellyfinMediaItem, JellyfinMediaSource, String, Bool, String?) async -> Void
+    private let reportProgress: (JellyfinMediaItem, JellyfinMediaSource, TimeInterval, Bool, String, Int?, Int?, String?) async -> Void
+    private let reportStopped: (JellyfinMediaItem, JellyfinMediaSource, TimeInterval, Bool, String?) async -> Void
 
     private var engine: PlaybackEngine?
     private var currentItem: JellyfinMediaItem?
     private var currentSource: JellyfinMediaSource?
     private var currentPlayMethod = "DirectPlay"
+    private var currentPlaySessionID: String?
     private var reportingTask: Task<Void, Never>?
     private var sessionID = UUID()
 
     init(
-        reportStarted: @escaping (JellyfinMediaItem, JellyfinMediaSource, String, Bool) async -> Void,
-        reportProgress: @escaping (JellyfinMediaItem, JellyfinMediaSource, TimeInterval, Bool, String, Int?, Int?) async -> Void,
-        reportStopped: @escaping (JellyfinMediaItem, JellyfinMediaSource, TimeInterval, Bool) async -> Void
+        reportStarted: @escaping (JellyfinMediaItem, JellyfinMediaSource, String, Bool, String?) async -> Void,
+        reportProgress: @escaping (JellyfinMediaItem, JellyfinMediaSource, TimeInterval, Bool, String, Int?, Int?, String?) async -> Void,
+        reportStopped: @escaping (JellyfinMediaItem, JellyfinMediaSource, TimeInterval, Bool, String?) async -> Void
     ) {
         self.reportStarted = reportStarted
         self.reportProgress = reportProgress
@@ -44,6 +45,7 @@ final class PlaybackCoordinator: ObservableObject {
         sessionID = newSessionID
         currentItem = item
         currentSource = source
+        currentPlaySessionID = resolvedSource.playSessionID
         self.engine = engine
         if resolvedSource.supportsDirectPlay {
             currentPlayMethod = "DirectPlay"
@@ -62,14 +64,14 @@ final class PlaybackCoordinator: ObservableObject {
             snapshot = engine.snapshot
             engine.play()
             snapshot = engine.snapshot
-            await reportStarted(item, source, currentPlayMethod, snapshot.isSeekingAvailable)
+            await reportStarted(item, source, currentPlayMethod, snapshot.isSeekingAvailable, currentPlaySessionID)
             guard sessionID == newSessionID else { return }
             startReporting(for: newSessionID)
         } catch {
             guard sessionID == newSessionID else { return }
             lastError = error.localizedDescription
             snapshot = PlaybackEngineSnapshot(status: .failed(error.localizedDescription))
-            await reportStopped(item, source, snapshot.position, true)
+            await reportStopped(item, source, snapshot.position, true, currentPlaySessionID)
             clearSession(ifMatching: newSessionID)
         }
     }
@@ -117,11 +119,12 @@ final class PlaybackCoordinator: ObservableObject {
             await reportProgress(
                 item, source, snapshot.position,
                 snapshot.status == .paused, currentPlayMethod,
-                snapshot.selectedAudioStreamIndex, snapshot.selectedSubtitleStreamIndex
+                snapshot.selectedAudioStreamIndex, snapshot.selectedSubtitleStreamIndex,
+                currentPlaySessionID
             )
             await activeEngine.stop()
         }
-        await reportStopped(item, source, snapshot.position, failed)
+        await reportStopped(item, source, snapshot.position, failed, currentPlaySessionID)
         clearSession(ifMatching: endingSessionID)
     }
 
@@ -159,7 +162,8 @@ final class PlaybackCoordinator: ObservableObject {
         await reportProgress(
             item, source, reportSnapshot.position,
             reportSnapshot.status == .paused, currentPlayMethod,
-            reportSnapshot.selectedAudioStreamIndex, reportSnapshot.selectedSubtitleStreamIndex
+            reportSnapshot.selectedAudioStreamIndex, reportSnapshot.selectedSubtitleStreamIndex,
+            currentPlaySessionID
         )
         // A report may suspend while the user switches sources. Never let a
         // late completion mutate the newly active session's state.
@@ -173,6 +177,7 @@ final class PlaybackCoordinator: ObservableObject {
         engine = nil
         currentItem = nil
         currentSource = nil
+        currentPlaySessionID = nil
         isActive = false
         snapshot = PlaybackEngineSnapshot()
     }
