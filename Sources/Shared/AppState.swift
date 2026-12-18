@@ -26,6 +26,11 @@ final class AppState: ObservableObject {
     @Published var externalSubtitleResults: [OpenSubtitleRecord] = []
     @Published var isSearchingExternalSubtitles = false
     @Published var subtitleSearchError: String?
+    @Published var isDownloadingExternalSubtitle = false
+    @Published var downloadingSubtitleID: String?
+    @Published var downloadedExternalSubtitleURL: URL?
+    @Published var downloadedExternalSubtitleName: String?
+    @Published var subtitleDownloadStatus: String?
     @Published var preferredAppearance = "system"
 
     private var accessToken: String?
@@ -268,6 +273,58 @@ final class AppState: ObservableObject {
         }
     }
 
+    func downloadExternalSubtitle(
+        _ result: OpenSubtitleRecord,
+        for item: JellyfinMediaItem
+    ) async {
+        guard let source = resolvedPlaybackSource, source.itemID == item.id else {
+            subtitleDownloadStatus = "Välj först en version av filmen eller avsnittet."
+            return
+        }
+        guard let file = result.attributes.files?.first else {
+            subtitleDownloadStatus = "OpenSubtitles-resultatet innehåller ingen nedladdningsbar fil."
+            return
+        }
+        guard !isDownloadingExternalSubtitle else { return }
+
+        isDownloadingExternalSubtitle = true
+        downloadingSubtitleID = result.id
+        subtitleDownloadStatus = nil
+        defer {
+            isDownloadingExternalSubtitle = false
+            downloadingSubtitleID = nil
+        }
+
+        do {
+            let apiKey = Bundle.main.object(forInfoDictionaryKey: "OpenSubtitlesAPIKey") as? String ?? ""
+            let provider = try OpenSubtitlesClient(apiKey: apiKey)
+            let downloaded = try await provider.download(fileID: file.fileID)
+            guard !downloaded.data.isEmpty else { throw OpenSubtitlesError.invalidResponse }
+
+            let allowedExtensions = Set(["srt", "vtt", "ass", "ssa"])
+            let proposedName = URL(fileURLWithPath: downloaded.fileName).lastPathComponent
+            let fileExtension = URL(fileURLWithPath: proposedName).pathExtension.lowercased()
+            let safeExtension = allowedExtensions.contains(fileExtension) ? fileExtension : "srt"
+            let directory = try FileManager.default.url(
+                for: .cachesDirectory,
+                in: .userDomainMask,
+                appropriateFor: nil,
+                create: true
+            ).appendingPathComponent("ExternalSubtitles", isDirectory: true)
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+
+            let safeName = "\(UUID().uuidString).\(safeExtension)"
+            let destination = directory.appendingPathComponent(safeName)
+            try downloaded.data.write(to: destination, options: .atomic)
+
+            downloadedExternalSubtitleURL = destination
+            downloadedExternalSubtitleName = proposedName.isEmpty ? safeName : proposedName
+            subtitleDownloadStatus = "Undertexten är nedladdad och sparad lokalt för den valda versionen."
+        } catch {
+            subtitleDownloadStatus = error.localizedDescription
+        }
+    }
+
     func signOut() {
         KeychainStore.delete(account: "jellyfin-access-token")
         KeychainStore.delete(account: "jellyfin-server-url")
@@ -282,6 +339,9 @@ final class AppState: ObservableObject {
         resolvedPlaybackSource = nil
         selectedSubtitleTracks = []
         externalSubtitleResults = []
+        downloadedExternalSubtitleURL = nil
+        downloadedExternalSubtitleName = nil
+        subtitleDownloadStatus = nil
         isAuthenticated = false
         serverName = nil
         serverVersion = nil
