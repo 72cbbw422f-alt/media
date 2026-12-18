@@ -71,7 +71,7 @@ enum PlaybackSourceResolver {
             url: resolved,
             httpHeaders: source.requiredHTTPHeaders ?? [:],
             protocolName: source.protocolName,
-            container: useTranscodingURL ? source.container : source.container,
+            container: useTranscodingURL ? source.transcodingContainer ?? source.container : source.container,
             usesTranscodingURL: useTranscodingURL,
             supportsDirectPlay: source.supportsDirectPlay == true,
             supportsDirectStream: source.supportsDirectStream == true,
