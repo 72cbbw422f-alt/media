@@ -409,18 +409,24 @@ struct MediaDetailView: View {
                                 }
                             }
                         }
-                        Button {
-                            Task { await appState.searchExternalSubtitles(for: item, language: "sv") }
-                        } label: {
-                            HStack {
-                                Image(systemName: "magnifyingglass")
-                                Text("Sök svenska undertexter")
-                                Spacer()
-                                if appState.isSearchingExternalSubtitles { ProgressView() }
+                        if item.type == "Movie" {
+                            Button {
+                                Task { await appState.searchExternalSubtitles(for: item, language: "sv") }
+                            } label: {
+                                HStack {
+                                    Image(systemName: "magnifyingglass")
+                                    Text("Sök svenska undertexter")
+                                    Spacer()
+                                    if appState.isSearchingExternalSubtitles { ProgressView() }
+                                }
+                                .font(.subheadline.weight(.medium))
                             }
-                            .font(.subheadline.weight(.medium))
+                            .disabled(appState.isSearchingExternalSubtitles)
+                        } else {
+                            Text("Undertextssökning för serier kopplas till respektive avsnitt när säsongs- och avsnittsvyn är färdig.")
+                                .font(.caption)
+                                .foregroundStyle(StudioTheme.secondaryText(for: colorScheme))
                         }
-                        .disabled(appState.isSearchingExternalSubtitles)
                         if let searchError = appState.subtitleSearchError {
                             Text(searchError)
                                 .font(.caption)
@@ -465,7 +471,9 @@ struct MediaDetailView: View {
         }
         .background(StudioTheme.canvas(for: colorScheme))
         .navigationTitle(item.name)
+        #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
+        #endif
         .task { await appState.loadVersions(for: item) }
     }
 }
