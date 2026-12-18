@@ -1,0 +1,170 @@
+import Foundation
+
+struct SubtitleSearchQuery {
+    let title: String
+    let year: Int?
+    let language: String
+    let mediaType: String
+
+    init(title: String, year: Int? = nil, language: String = "sv", mediaType: String = "movie") {
+        self.title = title
+        self.year = year
+        self.language = language
+        self.mediaType = mediaType
+    }
+}
+
+struct SubtitleSearchResponse: Decodable {
+    let data: [OpenSubtitleRecord]
+}
+
+struct OpenSubtitleRecord: Decodable, Identifiable {
+    let id: String
+    let attributes: OpenSubtitleAttributes
+}
+
+struct OpenSubtitleAttributes: Decodable {
+    let language: String?
+    let downloadCount: Int?
+    let hearingImpaired: Bool?
+    let trusted: Bool?
+    let aiTranslated: Bool?
+    let machineTranslated: Bool?
+    let release: String?
+    let fps: Double?
+    let featureDetails: OpenSubtitleFeature?
+    let files: [OpenSubtitleFile]
+
+    enum CodingKeys: String, CodingKey {
+        case language
+        case downloadCount = "download_count"
+        case hearingImpaired = "hearing_impaired"
+        case trusted = "from_trusted"
+        case aiTranslated = "ai_translated"
+        case machineTranslated = "machine_translated"
+        case release, fps
+        case featureDetails = "feature_details"
+        case files
+    }
+}
+
+struct OpenSubtitleFeature: Decodable {
+    let title: String?
+    let year: Int?
+    let seasonNumber: Int?
+    let episodeNumber: Int?
+
+    enum CodingKeys: String, CodingKey {
+        case title, year
+        case seasonNumber = "season_number"
+        case episodeNumber = "episode_number"
+    }
+}
+
+struct OpenSubtitleFile: Decodable, Identifiable {
+    let fileID: Int
+    let fileName: String?
+
+    var id: Int { fileID }
+
+    enum CodingKeys: String, CodingKey {
+        case fileID = "file_id"
+        case fileName = "file_name"
+    }
+}
+
+struct OpenSubtitleDownloadResponse: Decodable {
+    let link: URL
+    let fileName: String
+
+    enum CodingKeys: String, CodingKey {
+        case link
+        case fileName = "file_name"
+    }
+}
+
+enum OpenSubtitlesError: LocalizedError {
+    case missingAPIKey
+    case invalidDownloadURL
+    case invalidResponse
+    case httpError(Int)
+
+    var errorDescription: String? {
+        switch self {
+        case .missingAPIKey: return "Undertextssökning är inte konfigurerad ännu."
+        case .invalidDownloadURL: return "OpenSubtitles returnerade ingen giltig nedladdningslänk."
+        case .invalidResponse: return "OpenSubtitles skickade ett oväntat svar."
+        case let .httpError(code): return "OpenSubtitles-fel (\(code))."
+        }
+    }
+}
+
+/// OpenSubtitles REST API client. The application API key is supplied at runtime
+/// and must never be committed to the repository.
+actor OpenSubtitlesClient {
+    private let apiKey: String
+    private let session: URLSession
+    private let baseURL = URL(string: "https://api.opensubtitles.com/api/v1")!
+
+    init(apiKey: String, session: URLSession = .shared) throws {
+        let cleaned = apiKey.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !cleaned.isEmpty else { throw OpenSubtitlesError.missingAPIKey }
+        self.apiKey = cleaned
+        self.session = session
+    }
+
+    func search(_ query: SubtitleSearchQuery) async throws -> [OpenSubtitleRecord] {
+        let normalizedTitle = query.title.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        guard !normalizedTitle.isEmpty else { return [] }
+
+        var parameters = [
+            URLQueryItem(name: "languages", value: query.language.lowercased()),
+            URLQueryItem(name: "query", value: normalizedTitle),
+            URLQueryItem(name: "type", value: query.mediaType.lowercased())
+        ]
+        if let year = query.year {
+            parameters.append(URLQueryItem(name: "year", value: String(year)))
+        }
+        parameters.sort { $0.name < $1.name }
+
+        var components = URLComponents(url: baseURL.appending(path: "subtitles"), resolvingAgainstBaseURL: false)!
+        components.queryItems = parameters
+        guard let url = components.url else { throw OpenSubtitlesError.invalidResponse }
+
+        var request = URLRequest(url: url)
+        request.httpMethod = "GET"
+        request.setValue(apiKey, forHTTPHeaderField: "Api-Key")
+        request.setValue("WATCHLIST PLAYER v0.1.0", forHTTPHeaderField: "User-Agent")
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+
+        let (data, response) = try await session.data(for: request)
+        guard let http = response as? HTTPURLResponse else { throw OpenSubtitlesError.invalidResponse }
+        guard (200..<300).contains(http.statusCode) else { throw OpenSubtitlesError.httpError(http.statusCode) }
+        return try JSONDecoder().decode(SubtitleSearchResponse.self, from: data).data
+    }
+
+    func download(fileID: Int, format: String = "srt") async throws -> (fileName: String, data: Data) {
+        var request = URLRequest(url: baseURL.appending(path: "download"))
+        request.httpMethod = "POST"
+        request.setValue(apiKey, forHTTPHeaderField: "Api-Key")
+        request.setValue("WATCHLIST PLAYER v0.1.0", forHTTPHeaderField: "User-Agent")
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.httpBody = try JSONSerialization.data(withJSONObject: [
+            "file_id": fileID,
+            "sub_format": format
+        ])
+
+        let (data, response) = try await session.data(for: request)
+        guard let http = response as? HTTPURLResponse else { throw OpenSubtitlesError.invalidResponse }
+        guard (200..<300).contains(http.statusCode) else { throw OpenSubtitlesError.httpError(http.statusCode) }
+        let downloadResponse = try JSONDecoder().decode(OpenSubtitleDownloadResponse.self, from: data)
+
+        let (subtitleData, downloadHTTP) = try await session.data(from: downloadResponse.link)
+        guard let downloadStatus = downloadHTTP as? HTTPURLResponse,
+              (200..<300).contains(downloadStatus.statusCode) else {
+            throw OpenSubtitlesError.invalidDownloadURL
+        }
+        return (downloadResponse.fileName, subtitleData)
+    }
+}
