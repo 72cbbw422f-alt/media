@@ -20,6 +20,7 @@ final class AppState: ObservableObject {
     @Published var seriesEpisodes: [JellyfinMediaItem] = []
     @Published var isLoadingEpisodes = false
     @Published var selectedSources: [JellyfinMediaSource] = []
+    @Published var playbackPlaySessionID: String?
     @Published var selectedSubtitleTracks: [JellyfinMediaStream] = []
     @Published var externalSubtitleResults: [OpenSubtitleRecord] = []
     @Published var isSearchingExternalSubtitles = false
@@ -109,6 +110,7 @@ final class AppState: ObservableObject {
         isLoadingVersions = true
         playbackError = nil
         selectedSources = []
+        playbackPlaySessionID = nil
         selectedSubtitleTracks = []
         defer { isLoadingVersions = false }
         do {
@@ -119,6 +121,7 @@ final class AppState: ObservableObject {
                 fresh: true,
                 skipSubtitles: true
             )
+            playbackPlaySessionID = response.playSessionID
             selectedSources = response.mediaSources ?? []
             if selectedSources.isEmpty {
                 playbackError = response.errorCode ?? "Servern returnerade inga spelbara versioner."
@@ -189,6 +192,7 @@ final class AppState: ObservableObject {
         continueWatching = []
         seriesEpisodes = []
         selectedSources = []
+        playbackPlaySessionID = nil
         selectedSubtitleTracks = []
         externalSubtitleResults = []
         isAuthenticated = false
