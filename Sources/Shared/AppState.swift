@@ -139,7 +139,8 @@ final class AppState: ObservableObject {
                 userID: userID,
                 token: accessToken,
                 fresh: false,
-                skipSubtitles: false
+                skipSubtitles: false,
+                mediaSourceID: source.id
             )
             let matchingSource = response.mediaSources?.first { $0.id == source.id }
             selectedSubtitleTracks = matchingSource?.mediaStreams?.filter {
