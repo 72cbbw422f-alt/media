@@ -208,29 +208,31 @@ struct StudioHomeView: View {
     }
 
     private var tvHome: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 32) {
-                header
-                VStack(alignment: .leading, spacing: 8) {
-                    Text("Välkommen tillbaka.")
-                        .font(.system(size: 48, weight: .regular, design: .serif))
-                    Text(appState.serverName ?? "Jellyfin")
-                        .foregroundStyle(StudioTheme.secondaryText(for: colorScheme))
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 32) {
+                    header
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("Välkommen tillbaka.")
+                            .font(.system(size: 48, weight: .regular, design: .serif))
+                        Text(appState.serverName ?? "Jellyfin")
+                            .foregroundStyle(StudioTheme.secondaryText(for: colorScheme))
+                    }
+                    if !appState.continueWatching.isEmpty {
+                        mediaSection("Fortsätt titta", items: appState.continueWatching)
+                    }
+                    if !appState.movies.isEmpty {
+                        mediaSection("Filmer", items: appState.movies)
+                    }
+                    if !appState.series.isEmpty {
+                        mediaSection("Serier", items: appState.series)
+                    }
+                    if appState.isLoadingLibrary { ProgressView("Hämtar bibliotek…") }
+                    if let error = appState.libraryError { Text(error).foregroundStyle(.red) }
+                    Button("Koppla från server", role: .destructive) { appState.signOut() }
                 }
-                if !appState.continueWatching.isEmpty {
-                    mediaSection("Fortsätt titta", items: appState.continueWatching)
-                }
-                if !appState.movies.isEmpty {
-                    mediaSection("Filmer", items: appState.movies)
-                }
-                if !appState.series.isEmpty {
-                    mediaSection("Serier", items: appState.series)
-                }
-                if appState.isLoadingLibrary { ProgressView("Hämtar bibliotek…") }
-                if let error = appState.libraryError { Text(error).foregroundStyle(.red) }
-                Button("Koppla från server", role: .destructive) { appState.signOut() }
+                .padding(60)
             }
-            .padding(60)
         }
     }
 
@@ -266,28 +268,160 @@ struct StudioHomeView: View {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(alignment: .top, spacing: 12) {
                     ForEach(items) { item in
-                        VStack(alignment: .leading, spacing: 6) {
-                            RoundedRectangle(cornerRadius: 9, style: .continuous)
-                                .fill(StudioTheme.elevated(for: colorScheme))
-                                .aspectRatio(2 / 3, contentMode: .fit)
-                                .overlay {
-                                    Image(systemName: item.type == "Series" ? "tv" : "film")
-                                        .font(.title2)
+                        NavigationLink {
+                            MediaDetailView(item: item)
+                        } label: {
+                            VStack(alignment: .leading, spacing: 6) {
+                                RoundedRectangle(cornerRadius: 9, style: .continuous)
+                                    .fill(StudioTheme.elevated(for: colorScheme))
+                                    .aspectRatio(2 / 3, contentMode: .fit)
+                                    .overlay {
+                                        Image(systemName: item.type == "Series" ? "tv" : "film")
+                                            .font(.title2)
+                                            .foregroundStyle(StudioTheme.secondaryText(for: colorScheme))
+                                    }
+                                Text(item.name)
+                                    .font(.caption.weight(.medium))
+                                    .lineLimit(2)
+                                if let year = item.productionYear {
+                                    Text(String(year))
+                                        .font(.caption2)
                                         .foregroundStyle(StudioTheme.secondaryText(for: colorScheme))
                                 }
-                            Text(item.name)
-                                .font(.caption.weight(.medium))
-                                .lineLimit(2)
-                            if let year = item.productionYear {
-                                Text(String(year))
-                                    .font(.caption2)
-                                    .foregroundStyle(StudioTheme.secondaryText(for: colorScheme))
                             }
+                            .frame(width: 112, alignment: .leading)
+                            .foregroundStyle(StudioTheme.primaryText(for: colorScheme))
                         }
-                        .frame(width: 112, alignment: .leading)
+                        .buttonStyle(.plain)
                     }
                 }
             }
         }
+    }
+}
+
+
+struct MediaDetailView: View {
+    let item: JellyfinMediaItem
+    @EnvironmentObject private var appState: AppState
+    @Environment(\.colorScheme) private var colorScheme
+    @State private var selectedSourceID: String?
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 22) {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(item.type == "Series" ? "SERIE" : "FILM")
+                        .font(.caption.weight(.semibold))
+                        .tracking(2)
+                        .foregroundStyle(StudioTheme.secondaryText(for: colorScheme))
+                    Text(item.name)
+                        .font(.system(size: 34, weight: .regular, design: .serif))
+                    HStack(spacing: 10) {
+                        if let year = item.productionYear { Text(String(year)) }
+                        if let runtime = item.runtimeText { Text(runtime) }
+                    }
+                    .font(.subheadline)
+                    .foregroundStyle(StudioTheme.secondaryText(for: colorScheme))
+                    if let overview = item.overview, !overview.isEmpty {
+                        Text(overview)
+                            .font(.body)
+                            .lineSpacing(4)
+                            .padding(.top, 8)
+                    }
+                }
+
+                StudioCard {
+                    VStack(alignment: .leading, spacing: 12) {
+                        HStack {
+                            Text("TILLGÄNGLIGA VERSIONER")
+                                .font(.caption.weight(.semibold))
+                                .tracking(1.3)
+                            Spacer()
+                            if appState.isLoadingVersions { ProgressView() }
+                        }
+                        if appState.selectedSources.isEmpty && !appState.isLoadingVersions {
+                            Text("Versioner hämtas från servern när titeln öppnas.")
+                                .font(.subheadline)
+                                .foregroundStyle(StudioTheme.secondaryText(for: colorScheme))
+                        }
+                        ForEach(appState.selectedSources) { source in
+                            Button {
+                                selectedSourceID = source.id
+                                Task { await appState.loadSubtitleTracks(for: item, source: source) }
+                            } label: {
+                                VStack(alignment: .leading, spacing: 5) {
+                                    Text(source.aiostreams?.name ?? source.name ?? "Version")
+                                        .font(.headline)
+                                    Text([
+                                        source.aiostreams?.resolution,
+                                        source.aiostreams?.quality,
+                                        source.aiostreams?.encode,
+                                        source.aiostreams?.service
+                                    ].compactMap { $0 }.joined(separator: " · "))
+                                    .font(.caption)
+                                    .foregroundStyle(StudioTheme.secondaryText(for: colorScheme))
+                                    if let release = source.aiostreams?.release {
+                                        Text(release)
+                                            .font(.caption2)
+                                            .foregroundStyle(StudioTheme.secondaryText(for: colorScheme))
+                                            .lineLimit(2)
+                                    }
+                                }
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .padding(12)
+                                .background(StudioTheme.elevated(for: colorScheme), in: RoundedRectangle(cornerRadius: 10))
+                            }
+                            .buttonStyle(.plain)
+                        }
+                        if let error = appState.playbackError {
+                            Text(error).font(.footnote).foregroundStyle(.red)
+                        }
+                    }
+                }
+
+                StudioCard {
+                    VStack(alignment: .leading, spacing: 12) {
+                        HStack {
+                            Label("Undertexter", systemImage: "captions.bubble")
+                                .font(.headline)
+                            Spacer()
+                            if appState.isLoadingSubtitles { ProgressView() }
+                        }
+                        if appState.selectedSubtitleTracks.isEmpty {
+                            Text(selectedSourceID == nil
+                                 ? "Välj en version för att kontrollera tillgängliga undertexter."
+                                 : "Inga undertexter har laddats för vald version ännu.")
+                                .font(.subheadline)
+                                .foregroundStyle(StudioTheme.secondaryText(for: colorScheme))
+                        } else {
+                            ForEach(appState.selectedSubtitleTracks) { track in
+                                HStack {
+                                    VStack(alignment: .leading, spacing: 3) {
+                                        Text(track.displayTitle ?? track.language ?? "Undertext")
+                                        Text([track.language, track.codec].compactMap { $0 }.joined(separator: " · "))
+                                            .font(.caption)
+                                            .foregroundStyle(StudioTheme.secondaryText(for: colorScheme))
+                                    }
+                                    Spacer()
+                                    if track.isForced == true { Text("FORCED").font(.caption2) }
+                                    if track.isHearingImpaired == true { Text("SDH").font(.caption2) }
+                                }
+                            }
+                        }
+                        Text("Online-sökning efter externa undertexter kopplas in i nästa steg.")
+                            .font(.caption)
+                            .foregroundStyle(StudioTheme.secondaryText(for: colorScheme))
+                    }
+                }
+            }
+            .padding(20)
+            .frame(maxWidth: 760, alignment: .leading)
+            .frame(maxWidth: .infinity)
+        }
+        .background(StudioTheme.canvas(for: colorScheme))
+        .navigationTitle(item.name)
+        .navigationBarTitleDisplayMode(.inline)
+        .task { await appState.loadVersions(for: item) }
     }
 }
