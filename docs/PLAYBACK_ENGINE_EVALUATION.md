@@ -4,6 +4,19 @@
 
 No playback engine is locked yet. The app must support direct AIOStreams links, not assume that the endpoint transcodes media.
 
+## Current technical findings (18 December 2026)
+
+- Apple's AVFoundation documentation describes AVPlayer as supporting local/remote file assets and HLS. It does not promise broad container coverage: https://developer.apple.com/documentation/avfoundation/avplayer/
+- Apple staff explicitly stated that `AVURLAssetHTTPHeaderFieldsKey` is not a supported API. Do not ship an AVPlayer implementation that depends on it: https://developer.apple.com/forums/thread/671139
+- VideoLAN's official VLCKit project targets iOS and tvOS and documents broader format/subtitle use cases. Its published license is LGPL-2.1-or-later: https://github.com/videolan/vlckit
+- VLCKit exposes per-media options, but VideoLAN warns that option availability and behavior vary by version/build and that some options must be configured at instance level: https://videolan.videolan.me/VLCKit/interface_v_l_c_media.html
+
+### Consequence
+
+VLCKit is now the leading candidate for the first real playback proof of concept because this app depends on direct streams, varied containers/subtitles and source-specific request requirements. This is **not yet a final engine decision**. In particular, custom AIOStreams headers, redirects, cookies and header propagation to every media segment must be demonstrated on the exact selected VLCKit binary. Do not assume that generic VLC media options automatically satisfy this requirement.
+
+A hybrid AVPlayer/VLCKit design remains possible, but adds routing and duplicated playback-state/track behavior. It should only be introduced if the test matrix proves a real benefit.
+
 ## Candidates
 
 ### AVPlayer
@@ -49,3 +62,14 @@ Test the same representative stream set with both engines:
 Keep playback behind a small `PlaybackEngine` protocol. The app's catalog, source picker, playback progress and subtitle provider must not depend directly on AVPlayer or VLCKit types.
 
 Select the engine only after tests against the user's actual AIOStreams endpoint and representative media. A hybrid strategy is acceptable if native playback handles compatible sources and VLCKit is used for formats AVPlayer cannot play.
+
+
+## First implementation spike (not yet run)
+
+1. Pin one official VideoLAN VLCKit release/package and verify that it supplies compatible iOS and tvOS binary slices for the project's deployment targets.
+2. Build the smallest iOS and tvOS proof-of-concept screens with one VLC player each; do not integrate the library into the production target until both compile.
+3. Play a controlled HTTPS test stream that requires a custom header. Confirm the header reaches the initial request, redirects and every HLS/DASH child request where applicable. Use a disposable test token and never log header values.
+4. Test external SRT and ASS files, audio/subtitle track selection, seeking, pause/resume, background interruption and tvOS remote focus.
+5. Record exact package version, binary size, device/OS versions and results. Then decide whether VLCKit alone is sufficient or whether AVPlayer adds a measurable benefit.
+
+No package dependency is added to `project.yml` until this spike is completed. This avoids committing an unverified binary dependency to both targets.
