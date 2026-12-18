@@ -233,6 +233,9 @@ actor OpenSubtitlesClient {
         var request = URLRequest(url: url)
         request.httpMethod = "GET"
         request.setValue(apiKey, forHTTPHeaderField: "Api-Key")
+        if let authorizationToken, !authorizationToken.isEmpty {
+            request.setValue("Bearer \(authorizationToken)", forHTTPHeaderField: "Authorization")
+        }
         request.setValue("WATCHLIST PLAYER v0.1.0", forHTTPHeaderField: "User-Agent")
         request.setValue("application/json", forHTTPHeaderField: "Accept")
 
