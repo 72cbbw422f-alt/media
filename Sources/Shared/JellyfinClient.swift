@@ -154,7 +154,8 @@ actor JellyfinClient {
         userID: String,
         token: String,
         fresh: Bool = true,
-        skipSubtitles: Bool = true
+        skipSubtitles: Bool = true,
+        mediaSourceID: String? = nil
     ) async throws -> JellyfinPlaybackInfo {
         let payload = JellyfinPlaybackInfoRequest(
             userID: userID,
@@ -166,7 +167,8 @@ actor JellyfinClient {
             enableTorrents: false,
             enableUsenet: false,
             enableYouTube: false,
-            allVersions: true
+            allVersions: true,
+            mediaSourceID: mediaSourceID
         )
         let body = try JSONEncoder().encode(payload)
         return try await request(
@@ -239,6 +241,7 @@ private struct JellyfinPlaybackInfoRequest: Encodable {
     let enableUsenet: Bool
     let enableYouTube: Bool
     let allVersions: Bool
+    let mediaSourceID: String?
 
     enum CodingKeys: String, CodingKey {
         case userID = "UserId"
@@ -251,6 +254,7 @@ private struct JellyfinPlaybackInfoRequest: Encodable {
         case enableUsenet = "EnableUsenet"
         case enableYouTube = "EnableYouTube"
         case allVersions = "AllVersions"
+        case mediaSourceID = "MediaSourceId"
     }
 }
 
