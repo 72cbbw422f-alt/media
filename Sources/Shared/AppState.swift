@@ -161,7 +161,7 @@ final class AppState: ObservableObject {
             )
             playbackError = nil
         } catch {
-            playbackError = "Uppspelningen startade, men Jellyfin kunde inte registrera starten: \\(error.localizedDescription)"
+            playbackError = "Uppspelningen startade, men Jellyfin kunde inte registrera starten: \(error.localizedDescription)"
         }
     }
 
@@ -211,7 +211,7 @@ final class AppState: ObservableObject {
                 token: accessToken
             )
         } catch {
-            playbackError = "Jellyfin kunde inte registrera att uppspelningen avslutades: \\(error.localizedDescription)"
+            playbackError = "Jellyfin kunde inte registrera att uppspelningen avslutades: \(error.localizedDescription)"
         }
     }
 
