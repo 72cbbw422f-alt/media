@@ -205,3 +205,16 @@ References:
 #### Playback-source request validation hardening
 
 The resolver now also rejects credentials or fragments embedded in the configured server URL. In addition to syntactic validation, it rejects transport-managed/hop-by-hop headers supplied as source metadata: Connection, Content-Length, Host, Keep-Alive, Proxy-Authenticate, Proxy-Authorization, TE, Trailer, Transfer-Encoding and Upgrade. These fields must be owned by the HTTP transport, not injected by an upstream source descriptor. The resolver continues to reject duplicate names case-insensitively and CR/LF/control characters in values. This is input validation only; it does not prove that the selected engine forwards allowed headers to every media request.
+
+## OpenSubtitles authentication correction (18 December 2026)
+
+The app's subtitle search uses the application API key. The download operation has an additional account-authentication requirement in the current API documentation: include both `Api-Key` and `Authorization: Bearer <token>` on `POST /download`. The token is obtained through `POST /login` using the user's OpenSubtitles account credentials. The API's temporary download link is then fetched separately; do not forward the API key or Bearer token to that file host.
+
+Implementation now includes the login request, stores only the returned access token in the iOS Keychain, and adds an explicit sign-in step in the subtitle section before downloads. Search remains available without an OpenSubtitles account. The password is sent only to the OpenSubtitles login endpoint and is not persisted by the app. A successful login is required before requesting a download link.
+
+References:
+- OpenSubtitles API getting-started and authentication guidance: https://opensubtitles.stoplight.io/docs/opensubtitles-api/e3750fd63a100-getting-started
+- OpenSubtitles API download endpoint notes: https://ai.opensubtitles.com/pt-br/api-docs
+- OpenSubtitles download-link and rate-limit clarification: https://forum.opensubtitles.com/t/download-rate-limit/6415
+
+Remaining validation: verify login response shape, expired-token behavior, 401 re-authentication, download quotas, temporary-link expiry and actual subtitle payload encoding against a registered API key. Do not claim end-to-end subtitle activation until a concrete playback engine is integrated.
