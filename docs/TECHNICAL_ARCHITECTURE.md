@@ -97,3 +97,12 @@ A new `PlaybackCoordinator` owns one active playback session without importing a
 The coordinator binds every report to the item and media source captured for that session, cancels the previous reporting task when a session ends, and checks a session UUID after suspension points to prevent stale prepare/report completions from clearing a newer session. The play method is derived from the source's DirectPlay/DirectStream/Transcode capabilities, and the engine's actual seeking capability is passed to the start report.
 
 This is an isolated lifecycle component, not yet wired to a concrete player or UI. Its callbacks must be connected to the existing AppState/JellyfinClient reporting methods when the engine integration begins. It has not been compiled or runtime-tested in Xcode; lifecycle races and background behavior still require device testing.
+
+
+#### AppState integration and immutable Jellyfin session identity
+
+AppState now exposes coordinator-backed `startPlayback(for:source:using:)` and `stopPlayback(failed:)` entry points. The platform layer supplies a concrete engine; AppState resolves the exact source and wires coordinator callbacks to Jellyfin reporting.
+
+The Jellyfin `PlaySessionId` is captured from the resolved source at session start and passed explicitly with every start/progress/stop report. Reporting no longer reads the mutable global play-session ID after an asynchronous suspension, preventing a source-selection change from attaching an old session's progress to a newer playback session. Teardown invalidates the active coordinator UUID before awaiting network/engine shutdown so a late prepare completion cannot revive a stopped session.
+
+This wiring is still engine-injected and is not connected to a concrete UI player. It remains uncompiled and untested in Xcode; overlapping start/stop calls, app backgrounding, and actual Jellyfin server behavior require device verification.
