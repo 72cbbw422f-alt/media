@@ -154,9 +154,7 @@ final class PlaybackCoordinator: ObservableObject {
         }
         stoppingTask = task
         await task.value
-        if stoppingTask === task {
-            stoppingTask = nil
-        }
+        stoppingTask = nil
     }
 
     private func startReporting(for id: UUID) {
