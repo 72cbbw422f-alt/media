@@ -45,7 +45,13 @@ final class PlaybackCoordinator: ObservableObject {
         currentItem = item
         currentSource = source
         self.engine = engine
-        currentPlayMethod = resolvedSource.usesTranscodingURL ? "Transcode" : "DirectPlay"
+        if resolvedSource.supportsDirectPlay {
+            currentPlayMethod = "DirectPlay"
+        } else if resolvedSource.supportsDirectStream {
+            currentPlayMethod = "DirectStream"
+        } else {
+            currentPlayMethod = "Transcode"
+        }
         lastError = nil
         isActive = true
         snapshot = PlaybackEngineSnapshot(status: .preparing)
