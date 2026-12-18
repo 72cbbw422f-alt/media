@@ -308,177 +308,19 @@ struct MediaDetailView: View {
     @State private var selectedSourceID: String?
     @State private var subtitleLanguage = "sv"
 
+    private var isSeries: Bool { item.type == "Series" }
+    private var isPlayableItem: Bool { item.type == "Movie" || item.type == "Episode" }
+
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 22) {
-                VStack(alignment: .leading, spacing: 8) {
-                    Text(item.type == "Series" ? "SERIE" : "FILM")
-                        .font(.caption.weight(.semibold))
-                        .tracking(2)
-                        .foregroundStyle(StudioTheme.secondaryText(for: colorScheme))
-                    Text(item.name)
-                        .font(.system(size: 34, weight: .regular, design: .serif))
-                    HStack(spacing: 10) {
-                        if let year = item.productionYear { Text(String(year)) }
-                        if let runtime = item.runtimeText { Text(runtime) }
-                    }
-                    .font(.subheadline)
-                    .foregroundStyle(StudioTheme.secondaryText(for: colorScheme))
-                    if let overview = item.overview, !overview.isEmpty {
-                        Text(overview)
-                            .font(.body)
-                            .lineSpacing(4)
-                            .padding(.top, 8)
-                    }
-                }
+                titleBlock
 
-                StudioCard {
-                    VStack(alignment: .leading, spacing: 12) {
-                        HStack {
-                            Text("TILLGÄNGLIGA VERSIONER")
-                                .font(.caption.weight(.semibold))
-                                .tracking(1.3)
-                            Spacer()
-                            if appState.isLoadingVersions { ProgressView() }
-                        }
-                        if appState.selectedSources.isEmpty && !appState.isLoadingVersions {
-                            Text("Versioner hämtas från servern när titeln öppnas.")
-                                .font(.subheadline)
-                                .foregroundStyle(StudioTheme.secondaryText(for: colorScheme))
-                        }
-                        ForEach(appState.selectedSources) { source in
-                            Button {
-                                selectedSourceID = source.id
-                                Task { await appState.loadSubtitleTracks(for: item, source: source) }
-                            } label: {
-                                VStack(alignment: .leading, spacing: 5) {
-                                    Text(source.aiostreams?.name ?? source.name ?? "Version")
-                                        .font(.headline)
-                                    Text([
-                                        source.aiostreams?.resolution,
-                                        source.aiostreams?.quality,
-                                        source.aiostreams?.encode,
-                                        source.aiostreams?.service
-                                    ].compactMap { $0 }.joined(separator: " · "))
-                                    .font(.caption)
-                                    .foregroundStyle(StudioTheme.secondaryText(for: colorScheme))
-                                    if let release = source.aiostreams?.release {
-                                        Text(release)
-                                            .font(.caption2)
-                                            .foregroundStyle(StudioTheme.secondaryText(for: colorScheme))
-                                            .lineLimit(2)
-                                    }
-                                }
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                                .padding(12)
-                                .background(StudioTheme.elevated(for: colorScheme), in: RoundedRectangle(cornerRadius: 10))
-                            }
-                            .buttonStyle(.plain)
-                        }
-                        if let error = appState.playbackError {
-                            Text(error).font(.footnote).foregroundStyle(.red)
-                        }
-                    }
-                }
-
-                StudioCard {
-                    VStack(alignment: .leading, spacing: 12) {
-                        HStack {
-                            Label("Undertexter", systemImage: "captions.bubble")
-                                .font(.headline)
-                            Spacer()
-                            if appState.isLoadingSubtitles { ProgressView() }
-                        }
-                        if appState.selectedSubtitleTracks.isEmpty {
-                            Text(selectedSourceID == nil
-                                 ? "Välj en version för att kontrollera tillgängliga undertexter."
-                                 : "Inga undertexter har laddats för vald version ännu.")
-                                .font(.subheadline)
-                                .foregroundStyle(StudioTheme.secondaryText(for: colorScheme))
-                        } else {
-                            ForEach(appState.selectedSubtitleTracks) { track in
-                                HStack {
-                                    VStack(alignment: .leading, spacing: 3) {
-                                        Text(track.displayTitle ?? track.language ?? "Undertext")
-                                        Text([track.language, track.codec].compactMap { $0 }.joined(separator: " · "))
-                                            .font(.caption)
-                                            .foregroundStyle(StudioTheme.secondaryText(for: colorScheme))
-                                    }
-                                    Spacer()
-                                    if track.isForced == true { Text("FORCED").font(.caption2) }
-                                    if track.isHearingImpaired == true { Text("SDH").font(.caption2) }
-                                }
-                            }
-                        }
-                        if item.type == "Movie" {
-                            HStack {
-                                Text("Språk")
-                                    .font(.caption)
-                                    .foregroundStyle(StudioTheme.secondaryText(for: colorScheme))
-                                Picker("Språk", selection: $subtitleLanguage) {
-                                    Text("Svenska").tag("sv")
-                                    Text("Engelska").tag("en")
-                                    Text("Norska").tag("no")
-                                    Text("Danska").tag("da")
-                                    Text("Finska").tag("fi")
-                                    Text("Tyska").tag("de")
-                                    Text("Franska").tag("fr")
-                                }
-                                .pickerStyle(.menu)
-                            }
-                            Button {
-                                Task { await appState.searchExternalSubtitles(for: item, language: subtitleLanguage) }
-                            } label: {
-                                HStack {
-                                    Image(systemName: "magnifyingglass")
-                                    Text("Sök externa undertexter")
-                                    Spacer()
-                                    if appState.isSearchingExternalSubtitles { ProgressView() }
-                                }
-                                .font(.subheadline.weight(.medium))
-                            }
-                            .disabled(appState.isSearchingExternalSubtitles)
-                        } else {
-                            Text("Undertextssökning för serier kopplas till respektive avsnitt när säsongs- och avsnittsvyn är färdig.")
-                                .font(.caption)
-                                .foregroundStyle(StudioTheme.secondaryText(for: colorScheme))
-                        }
-                        if let searchError = appState.subtitleSearchError {
-                            Text(searchError)
-                                .font(.caption)
-                                .foregroundStyle(StudioTheme.secondaryText(for: colorScheme))
-                        }
-                        ForEach(appState.externalSubtitleResults) { result in
-                            VStack(alignment: .leading, spacing: 4) {
-                                HStack {
-                                    Text(result.attributes.language?.uppercased() ?? "SUB")
-                                        .font(.caption.weight(.semibold))
-                                    if result.attributes.hearingImpaired == true {
-                                        Text("SDH").font(.caption2)
-                                    }
-                                    if result.attributes.trusted == true {
-                                        Text("BETRODD").font(.caption2)
-                                    }
-                                    Spacer()
-                                    Text("\(result.attributes.downloadCount ?? 0) nedladdningar")
-                                        .font(.caption2)
-                                        .foregroundStyle(StudioTheme.secondaryText(for: colorScheme))
-                                }
-                                Text(result.attributes.release ?? result.attributes.featureDetails?.title ?? "Undertext")
-                                    .font(.subheadline)
-                                    .lineLimit(2)
-                                if result.attributes.aiTranslated == true {
-                                    Text("AI-översatt")
-                                        .font(.caption2)
-                                        .foregroundStyle(StudioTheme.secondaryText(for: colorScheme))
-                                }
-                            }
-                            .padding(.vertical, 7)
-                        }
-                        Text("Sökningen använder OpenSubtitles. Nedladdning och aktivering i spelaren kommer i nästa uppspelningssteg.")
-                            .font(.caption)
-                            .foregroundStyle(StudioTheme.secondaryText(for: colorScheme))
-                    }
+                if isSeries {
+                    episodesSection
+                } else if isPlayableItem {
+                    versionsSection
+                    subtitlesSection
                 }
             }
             .padding(20)
@@ -490,6 +332,304 @@ struct MediaDetailView: View {
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
         #endif
-        .task { await appState.loadVersions(for: item) }
+        .task {
+            if isSeries {
+                await appState.loadEpisodes(for: item)
+            } else if isPlayableItem {
+                await appState.loadVersions(for: item)
+            }
+        }
+    }
+
+    private var titleBlock: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(isSeries ? "SERIE" : item.type == "Episode" ? "AVSNITT" : "FILM")
+                .font(.caption.weight(.semibold))
+                .tracking(2)
+                .foregroundStyle(StudioTheme.secondaryText(for: colorScheme))
+            Text(item.name)
+                .font(.system(size: 34, weight: .regular, design: .serif))
+            HStack(spacing: 10) {
+                if let year = item.productionYear { Text(String(year)) }
+                if let runtime = item.runtimeText { Text(runtime) }
+                if let season = item.parentIndexNumber, let episode = item.indexNumber {
+                    Text(String(format: "S%02d · E%02d", season, episode))
+                }
+            }
+            .font(.subheadline)
+            .foregroundStyle(StudioTheme.secondaryText(for: colorScheme))
+            if let overview = item.overview, !overview.isEmpty {
+                Text(overview)
+                    .font(.body)
+                    .lineSpacing(4)
+                    .padding(.top, 8)
+            }
+        }
+    }
+
+    private var episodesSection: some View {
+        StudioCard {
+            VStack(alignment: .leading, spacing: 12) {
+                HStack {
+                    Text("AVSNITT")
+                        .font(.caption.weight(.semibold))
+                        .tracking(1.3)
+                    Spacer()
+                    if appState.isLoadingEpisodes { ProgressView() }
+                    else { Text("\(appState.seriesEpisodes.count)").font(.caption.monospacedDigit()) }
+                }
+                if appState.seriesEpisodes.isEmpty && !appState.isLoadingEpisodes {
+                    Text("Inga avsnitt hittades eller kunde inte hämtas.")
+                        .font(.subheadline)
+                        .foregroundStyle(StudioTheme.secondaryText(for: colorScheme))
+                }
+                ForEach(appState.seriesEpisodes) { episode in
+                    NavigationLink {
+                        MediaDetailView(item: episode)
+                    } label: {
+                        HStack(spacing: 12) {
+                            RoundedRectangle(cornerRadius: 8)
+                                .fill(StudioTheme.elevated(for: colorScheme))
+                                .frame(width: 54, height: 40)
+                                .overlay {
+                                    Image(systemName: "play.rectangle")
+                                        .foregroundStyle(StudioTheme.secondaryText(for: colorScheme))
+                                }
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text(episode.indexNumber.map { "Avsnitt \($0) · " } ?? "" + episode.name)
+                                    .font(.subheadline.weight(.medium))
+                                    .lineLimit(2)
+                                if let runtime = episode.runtimeText {
+                                    Text(runtime)
+                                        .font(.caption)
+                                        .foregroundStyle(StudioTheme.secondaryText(for: colorScheme))
+                                }
+                            }
+                            Spacer()
+                            Image(systemName: "chevron.right")
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(StudioTheme.secondaryText(for: colorScheme))
+                        }
+                        .foregroundStyle(StudioTheme.primaryText(for: colorScheme))
+                        .padding(.vertical, 5)
+                    }
+                    .buttonStyle(.plain)
+                }
+                if let error = appState.libraryError {
+                    Text(error).font(.footnote).foregroundStyle(.red)
+                    Button("Försök igen") { Task { await appState.loadEpisodes(for: item) } }
+                }
+            }
+        }
+    }
+
+    private var versionsSection: some View {
+        StudioCard {
+            VStack(alignment: .leading, spacing: 12) {
+                HStack {
+                    Text("TILLGÄNGLIGA VERSIONER")
+                        .font(.caption.weight(.semibold))
+                        .tracking(1.3)
+                    Spacer()
+                    if appState.isLoadingVersions { ProgressView() }
+                    else { Text("\(appState.selectedSources.count)").font(.caption.monospacedDigit()) }
+                }
+                Text("Varje rad är en separat källa från AIOStreams. Välj den version du vill använda.")
+                    .font(.caption)
+                    .foregroundStyle(StudioTheme.secondaryText(for: colorScheme))
+
+                if appState.selectedSources.isEmpty && !appState.isLoadingVersions {
+                    Text("Inga versioner returnerades. Kontrollera serverns AIOStreams-konfiguration.")
+                        .font(.subheadline)
+                        .foregroundStyle(StudioTheme.secondaryText(for: colorScheme))
+                }
+
+                ForEach(Array(appState.selectedSources.enumerated()), id: \.element.id) { index, source in
+                    Button {
+                        selectedSourceID = source.id
+                        Task { await appState.loadSubtitleTracks(for: item, source: source) }
+                    } label: {
+                        versionRow(source, index: index)
+                    }
+                    .buttonStyle(.plain)
+                }
+                if let error = appState.playbackError {
+                    Text(error).font(.footnote).foregroundStyle(.red)
+                }
+            }
+        }
+    }
+
+    private func versionRow(_ source: JellyfinMediaSource, index: Int) -> some View {
+        let info = source.aiostreams
+        let isSelected = selectedSourceID == source.id
+        return VStack(alignment: .leading, spacing: 7) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(info?.name ?? source.name ?? "Version \(index + 1)")
+                    .font(.subheadline.weight(.semibold))
+                    .lineLimit(2)
+                Spacer(minLength: 8)
+                if isSelected {
+                    Image(systemName: "checkmark.circle.fill")
+                        .foregroundStyle(StudioTheme.accent)
+                }
+            }
+            if let description = info?.description, !description.isEmpty {
+                Text(description)
+                    .font(.caption)
+                    .foregroundStyle(StudioTheme.secondaryText(for: colorScheme))
+                    .lineLimit(3)
+            }
+            metadataLine([
+                info?.resolution,
+                info?.quality,
+                info?.encode,
+                info?.visualTags?.joined(separator: " · ")
+            ])
+            metadataLine([
+                info?.audioTags?.joined(separator: " · "),
+                info?.audioChannels?.joined(separator: " / "),
+                info?.languages?.joined(separator: ", ")
+            ])
+            metadataLine([
+                info?.releaseGroup,
+                info?.service,
+                info?.addon,
+                info?.indexer
+            ])
+            if let filename = info?.filename, !filename.isEmpty {
+                Text(filename)
+                    .font(.caption2.monospaced())
+                    .foregroundStyle(StudioTheme.secondaryText(for: colorScheme))
+                    .lineLimit(2)
+            } else if let release = info?.release, !release.isEmpty {
+                Text(release)
+                    .font(.caption2)
+                    .foregroundStyle(StudioTheme.secondaryText(for: colorScheme))
+                    .lineLimit(2)
+            }
+            HStack {
+                if let size = source.size {
+                    Text(ByteCountFormatter.string(fromByteCount: size, countStyle: .file))
+                }
+                if let container = source.container {
+                    Text(container.uppercased())
+                }
+                if let edition = info?.editions?.joined(separator: ", "), !edition.isEmpty {
+                    Text(edition)
+                }
+            }
+            .font(.caption2)
+            .foregroundStyle(StudioTheme.secondaryText(for: colorScheme))
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(12)
+        .background(
+            isSelected ? StudioTheme.accent.opacity(0.13) : StudioTheme.elevated(for: colorScheme),
+            in: RoundedRectangle(cornerRadius: 11, style: .continuous)
+        )
+        .overlay {
+            RoundedRectangle(cornerRadius: 11, style: .continuous)
+                .stroke(isSelected ? StudioTheme.accent.opacity(0.65) : Color.clear, lineWidth: 1)
+        }
+    }
+
+    @ViewBuilder
+    private func metadataLine(_ values: [String?]) -> some View {
+        let text = values.compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: "  ·  ")
+        if !text.isEmpty {
+            Text(text)
+                .font(.caption)
+                .foregroundStyle(StudioTheme.secondaryText(for: colorScheme))
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    private var subtitlesSection: some View {
+        StudioCard {
+            VStack(alignment: .leading, spacing: 12) {
+                HStack {
+                    Label("Undertexter och ljudspår", systemImage: "captions.bubble")
+                        .font(.headline)
+                    Spacer()
+                    if appState.isLoadingSubtitles { ProgressView() }
+                }
+                if appState.selectedSubtitleTracks.isEmpty {
+                    Text(selectedSourceID == nil
+                         ? "Välj en version för att läsa dess tillgängliga undertextspår."
+                         : "Inga inbyggda eller externa undertextspår har returnerats för den valda versionen.")
+                        .font(.subheadline)
+                        .foregroundStyle(StudioTheme.secondaryText(for: colorScheme))
+                } else {
+                    ForEach(appState.selectedSubtitleTracks) { track in
+                        HStack {
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text(track.displayTitle ?? track.language ?? "Undertext")
+                                Text([track.language, track.codec].compactMap { $0 }.joined(separator: " · "))
+                                    .font(.caption)
+                                    .foregroundStyle(StudioTheme.secondaryText(for: colorScheme))
+                            }
+                            Spacer()
+                            if track.isForced == true { Text("FORCED").font(.caption2) }
+                            if track.isHearingImpaired == true { Text("SDH").font(.caption2) }
+                        }
+                    }
+                }
+                HStack {
+                    Text("Sök språk")
+                        .font(.caption)
+                        .foregroundStyle(StudioTheme.secondaryText(for: colorScheme))
+                    Picker("Språk", selection: $subtitleLanguage) {
+                        Text("Svenska").tag("sv")
+                        Text("Engelska").tag("en")
+                        Text("Norska").tag("no")
+                        Text("Danska").tag("da")
+                        Text("Finska").tag("fi")
+                        Text("Tyska").tag("de")
+                        Text("Franska").tag("fr")
+                    }
+                    .pickerStyle(.menu)
+                }
+                Button {
+                    Task { await appState.searchExternalSubtitles(for: item, language: subtitleLanguage) }
+                } label: {
+                    HStack {
+                        Image(systemName: "magnifyingglass")
+                        Text("Sök externa undertexter")
+                        Spacer()
+                        if appState.isSearchingExternalSubtitles { ProgressView() }
+                    }
+                    .font(.subheadline.weight(.medium))
+                }
+                .disabled(appState.isSearchingExternalSubtitles)
+
+                if let searchError = appState.subtitleSearchError {
+                    Text(searchError)
+                        .font(.caption)
+                        .foregroundStyle(StudioTheme.secondaryText(for: colorScheme))
+                }
+                ForEach(appState.externalSubtitleResults) { result in
+                    VStack(alignment: .leading, spacing: 4) {
+                        HStack {
+                            Text(result.attributes.language?.uppercased() ?? "SUB")
+                                .font(.caption.weight(.semibold))
+                            if result.attributes.hearingImpaired == true { Text("SDH").font(.caption2) }
+                            if result.attributes.trusted == true { Text("BETRODD").font(.caption2) }
+                            Spacer()
+                            Text("\(result.attributes.downloadCount ?? 0) nedladdningar")
+                                .font(.caption2)
+                                .foregroundStyle(StudioTheme.secondaryText(for: colorScheme))
+                        }
+                        Text(result.attributes.release ?? result.attributes.featureDetails?.title ?? "Undertext")
+                            .font(.subheadline)
+                            .lineLimit(2)
+                    }
+                    .padding(.vertical, 7)
+                }
+                Text("Val av spår visas här. Själva uppspelningen och aktiveringen av externa spår kopplas till spelarmotorn.")
+                    .font(.caption)
+                    .foregroundStyle(StudioTheme.secondaryText(for: colorScheme))
+            }
+        }
     }
 }
