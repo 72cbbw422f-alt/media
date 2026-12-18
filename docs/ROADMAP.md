@@ -17,8 +17,13 @@
 - [x] Implement AIOStreams-aware PlaybackInfo version discovery and source metadata models.
 - [ ] Validate sign-in and session behavior against the user's actual server.
 - [ ] Inspect real server responses and confirm AIOMetadata/AIOStreams endpoint variations.
-- [ ] Load seasons and episodes and verify pagination/catalog behavior.
-- [ ] Determine whether AIOStreams file selection is needed for multi-file releases.
+- [x] Load ordered episodes for a series and open each episode as an independent playable item.
+- [ ] Add season grouping, pagination and verify large series catalog behavior.
+- [x] Decode AIOStreams release metadata: resolution, quality, encode, HDR/visual tags, audio tags, channels, languages, edition, release group, service and addon.
+- [x] Decode actual Jellyfin video/audio MediaStreams, including codec, profile, dimensions, HDR properties, language, channels and bitrate.
+- [x] Show the available versions separately for movies and individual TV episodes.
+- [ ] Add season-pack file selection and confirm source metadata against live AIOStreams responses.
+- [ ] Enable and support special torrent, Usenet and YouTube source types only after their playback handlers exist.
 
 Exit: sign-in, catalog browsing and source resolution work against the real target server without separate addon credentials.
 
