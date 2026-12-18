@@ -117,6 +117,23 @@ actor JellyfinClient {
         return response.items
     }
 
+    func seriesEpisodes(seriesID: String, userID: String, token: String) async throws -> [JellyfinMediaItem] {
+        let query = [
+            URLQueryItem(name: "UserId", value: userID),
+            URLQueryItem(name: "Fields", value: "Overview,Genres,ProductionYear,RunTimeTicks,PrimaryImageAspectRatio,UserData,ProviderIds"),
+            URLQueryItem(name: "SortBy", value: "ParentIndexNumber,IndexNumber"),
+            URLQueryItem(name: "SortOrder", value: "Ascending")
+        ]
+        let response: JellyfinItemsResponse = try await request(
+            path: "/Shows/\(seriesID)/Episodes",
+            method: "GET",
+            token: token,
+            body: nil,
+            queryItems: query
+        )
+        return response.items
+    }
+
     func continueWatching(userID: String, token: String, limit: Int = 20) async throws -> [JellyfinMediaItem] {
         let query = [
             URLQueryItem(name: "Limit", value: String(limit)),
