@@ -172,7 +172,52 @@ actor OpenSubtitlesClient {
         let (data, response) = try await session.data(for: request)
         guard let http = response as? HTTPURLResponse else { throw OpenSubtitlesError.invalidResponse }
         guard (200..<300).contains(http.statusCode) else { throw OpenSubtitlesError.httpError(http.statusCode) }
-        return try JSONDecoder().decode(SubtitleSearchResponse.self, from: data).data
+        let records = try JSONDecoder().decode(SubtitleSearchResponse.self, from: data).data
+        return rankedEpisodeResults(records, for: query)
+    }
+
+    /// Keep every provider result, but put exact episode metadata ahead of
+    /// ambiguous or conflicting matches. Unknown metadata is never discarded.
+    private func rankedEpisodeResults(
+        _ records: [OpenSubtitleRecord],
+        for query: SubtitleSearchQuery
+    ) -> [OpenSubtitleRecord] {
+        guard query.mediaType.lowercased() == "episode",
+              query.seasonNumber != nil || query.episodeNumber != nil else {
+            return records
+        }
+
+        func rank(_ record: OpenSubtitleRecord) -> Int {
+            guard let details = record.attributes.featureDetails else { return 1 }
+
+            var hasComparableMetadata = false
+            var hasMismatch = false
+
+            if let expectedSeason = query.seasonNumber,
+               let actualSeason = details.seasonNumber {
+                hasComparableMetadata = true
+                hasMismatch = hasMismatch || expectedSeason != actualSeason
+            }
+
+            if let expectedEpisode = query.episodeNumber,
+               let actualEpisode = details.episodeNumber {
+                hasComparableMetadata = true
+                hasMismatch = hasMismatch || expectedEpisode != actualEpisode
+            }
+
+            guard hasComparableMetadata else { return 1 }
+            return hasMismatch ? 2 : 0
+        }
+
+        return records.enumerated()
+            .sorted { lhs, rhs in
+                let leftRank = rank(lhs.element)
+                let rightRank = rank(rhs.element)
+                if leftRank != rightRank { return leftRank < rightRank }
+                return lhs.offset < rhs.offset
+            }
+            .map(\\.element)
+    }
     }
 
     func download(fileID: Int, format: String = "srt") async throws -> (fileName: String, data: Data) {
