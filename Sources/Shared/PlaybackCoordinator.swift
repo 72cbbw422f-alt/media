@@ -103,12 +103,14 @@ final class PlaybackCoordinator: ObservableObject {
 
     func stop(failed: Bool = false) async {
         let endingSessionID = sessionID
+        let stoppingSessionID = UUID()
+        sessionID = stoppingSessionID
         reportingTask?.cancel()
         reportingTask = nil
 
         guard let item = currentItem, let source = currentSource else {
             if let engine { await engine.stop() }
-            clearSession(ifMatching: endingSessionID)
+            clearSession(ifMatching: stoppingSessionID)
             return
         }
 
@@ -125,7 +127,7 @@ final class PlaybackCoordinator: ObservableObject {
             await activeEngine.stop()
         }
         await reportStopped(item, source, snapshot.position, failed, currentPlaySessionID)
-        clearSession(ifMatching: endingSessionID)
+        clearSession(ifMatching: stoppingSessionID)
     }
 
     private func startReporting(for id: UUID) {
