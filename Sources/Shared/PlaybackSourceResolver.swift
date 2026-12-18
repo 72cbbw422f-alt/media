@@ -46,7 +46,10 @@ enum PlaybackSourceResolver {
         guard let server = URL(string: serverURL),
               let scheme = server.scheme?.lowercased(),
               ["http", "https"].contains(scheme),
-              server.host != nil else {
+              server.host != nil,
+              server.user == nil,
+              server.password == nil,
+              server.fragment == nil else {
             throw PlaybackSourceResolutionError.invalidServerAddress
         }
 
@@ -91,11 +94,26 @@ enum PlaybackSourceResolver {
     private static func validatedHTTPHeaders(_ headers: [String: String]) throws -> [String: String] {
         var normalizedNames = Set<String>()
 
+        let transportManagedHeaders: Set<String> = [
+            "connection",
+            "content-length",
+            "host",
+            "keep-alive",
+            "proxy-authenticate",
+            "proxy-authorization",
+            "te",
+            "trailer",
+            "transfer-encoding",
+            "upgrade"
+        ]
+
         for (name, value) in headers {
+            let normalizedName = name.lowercased()
             let bytes = Array(name.utf8)
             guard !bytes.isEmpty,
                   bytes.allSatisfy(isHTTPTokenByte),
-                  normalizedNames.insert(name.lowercased()).inserted else {
+                  !transportManagedHeaders.contains(normalizedName),
+                  normalizedNames.insert(normalizedName).inserted else {
                 throw PlaybackSourceResolutionError.invalidHTTPHeaders
             }
 
