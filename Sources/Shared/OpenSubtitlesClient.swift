@@ -121,6 +121,8 @@ enum OpenSubtitlesError: LocalizedError {
     case invalidResponse
     case unsupportedSubtitleFormat
     case missingAccountToken
+    case subtitleTooLarge
+    case invalidSubtitlePayload
     case httpError(Int)
 
     var errorDescription: String? {
@@ -130,6 +132,8 @@ enum OpenSubtitlesError: LocalizedError {
         case .invalidResponse: return "OpenSubtitles skickade ett oväntat svar."
         case .unsupportedSubtitleFormat: return "Undertexten har ett format som appen inte kan hantera."
         case .missingAccountToken: return "Logga in på OpenSubtitles för att kunna ladda ned undertexter."
+        case .subtitleTooLarge: return "Undertextfilen är större än appens tillåtna gräns på 10 MB."
+        case .invalidSubtitlePayload: return "OpenSubtitles-filen innehåller inte giltig UTF-8-text."
         case let .httpError(code): return "OpenSubtitles-fel (\(code))."
         }
     }
@@ -309,10 +313,27 @@ actor OpenSubtitlesClient {
         guard (200..<300).contains(http.statusCode) else { throw OpenSubtitlesError.httpError(http.statusCode) }
         let downloadResponse = try JSONDecoder().decode(OpenSubtitleDownloadResponse.self, from: data)
 
-        let (subtitleData, downloadHTTP) = try await session.data(from: downloadResponse.link)
+        guard downloadResponse.link.scheme?.lowercased() == "https",
+              downloadResponse.link.user == nil,
+              downloadResponse.link.password == nil else {
+            throw OpenSubtitlesError.invalidDownloadURL
+        }
+
+        // Download to a temporary file first so an unexpectedly large or
+        // malformed provider response cannot be loaded wholesale into memory.
+        let (temporaryURL, downloadHTTP) = try await session.download(from: downloadResponse.link)
         guard let downloadStatus = downloadHTTP as? HTTPURLResponse,
               (200..<300).contains(downloadStatus.statusCode) else {
             throw OpenSubtitlesError.invalidDownloadURL
+        }
+        let attributes = try FileManager.default.attributesOfItem(atPath: temporaryURL.path)
+        let fileSize = (attributes[.size] as? NSNumber)?.intValue ?? 0
+        guard fileSize > 0 else { throw OpenSubtitlesError.invalidSubtitlePayload }
+        guard fileSize <= 10 * 1024 * 1024 else { throw OpenSubtitlesError.subtitleTooLarge }
+
+        let subtitleData = try Data(contentsOf: temporaryURL)
+        guard String(data: subtitleData, encoding: .utf8) != nil else {
+            throw OpenSubtitlesError.invalidSubtitlePayload
         }
         return (downloadResponse.fileName, subtitleData)
     }
