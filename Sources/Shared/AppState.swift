@@ -255,7 +255,9 @@ final class AppState: ObservableObject {
                 language: language,
                 mediaType: mediaType,
                 imdbID: item.providerIDs?["Imdb"],
-                tmdbID: item.providerIDs?["Tmdb"]
+                tmdbID: item.providerIDs?["Tmdb"],
+                seasonNumber: mediaType == "episode" ? item.parentIndexNumber : nil,
+                episodeNumber: mediaType == "episode" ? item.indexNumber : nil
             )
             externalSubtitleResults = try await provider.search(query)
             if externalSubtitleResults.isEmpty {
