@@ -39,6 +39,70 @@ final class AppState: ObservableObject {
     private var userID: String?
     private var client: JellyfinClient?
 
+    private static let subtitleAssetMetadataFilename = "downloaded-subtitle.json"
+
+    init() {
+        restoreDownloadedSubtitleAsset()
+    }
+
+    private func subtitleStorageDirectory() throws -> URL {
+        let support = try FileManager.default.url(
+            for: .applicationSupportDirectory,
+            in: .userDomainMask,
+            appropriateFor: nil,
+            create: true
+        )
+        return support.appendingPathComponent("ExternalSubtitles", isDirectory: true)
+    }
+
+    private func persistDownloadedSubtitleAsset(_ asset: ExternalSubtitleAsset) throws {
+        let directory = try subtitleStorageDirectory()
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let metadataURL = directory.appendingPathComponent(Self.subtitleAssetMetadataFilename)
+        let data = try JSONEncoder().encode(asset)
+        try data.write(to: metadataURL, options: .atomic)
+    }
+
+    private func restoreDownloadedSubtitleAsset() {
+        do {
+            let directory = try subtitleStorageDirectory()
+            let metadataURL = directory.appendingPathComponent(Self.subtitleAssetMetadataFilename)
+            let data = try Data(contentsOf: metadataURL)
+            let asset = try JSONDecoder().decode(ExternalSubtitleAsset.self, from: data)
+            let expectedPrefix = directory.standardizedFileURL.path + "/"
+            let assetPath = asset.fileURL.standardizedFileURL.path
+            guard assetPath.hasPrefix(expectedPrefix),
+                  FileManager.default.fileExists(atPath: assetPath) else {
+                try? FileManager.default.removeItem(at: metadataURL)
+                return
+            }
+            downloadedExternalSubtitleAsset = asset
+            downloadedExternalSubtitleURL = asset.fileURL
+            downloadedExternalSubtitleName = asset.displayName
+            downloadedSubtitleMediaSourceID = asset.mediaSourceID
+        } catch {
+            // Missing or invalid metadata simply means no subtitle is restored.
+        }
+    }
+
+    private func clearDownloadedSubtitleAsset() {
+        if let asset = downloadedExternalSubtitleAsset,
+           let directory = try? subtitleStorageDirectory() {
+            let expectedPrefix = directory.standardizedFileURL.path + "/"
+            let assetPath = asset.fileURL.standardizedFileURL.path
+            if assetPath.hasPrefix(expectedPrefix) {
+                try? FileManager.default.removeItem(at: asset.fileURL)
+            }
+            try? FileManager.default.removeItem(
+                at: directory.appendingPathComponent(Self.subtitleAssetMetadataFilename)
+            )
+        }
+        downloadedExternalSubtitleURL = nil
+        downloadedExternalSubtitleName = nil
+        downloadedSubtitleMediaSourceID = nil
+        downloadedExternalSubtitleAsset = nil
+    }
+
     var preferredColorScheme: ColorScheme? {
         switch preferredAppearance {
         case "dark": return .dark
@@ -149,10 +213,7 @@ final class AppState: ObservableObject {
                 serverURL: serverURL
             )
             if downloadedSubtitleMediaSourceID != source.id {
-                downloadedExternalSubtitleURL = nil
-                downloadedExternalSubtitleName = nil
-                downloadedSubtitleMediaSourceID = nil
-                downloadedExternalSubtitleAsset = nil
+                clearDownloadedSubtitleAsset()
                 subtitleDownloadStatus = nil
             }
             playbackError = nil
@@ -329,13 +390,15 @@ final class AppState: ObservableObject {
             downloadedExternalSubtitleURL = destination
             downloadedExternalSubtitleName = proposedName.isEmpty ? safeName : proposedName
             downloadedSubtitleMediaSourceID = source.mediaSourceID
-            downloadedExternalSubtitleAsset = ExternalSubtitleAsset(
+            let asset = ExternalSubtitleAsset(
                 itemID: item.id,
                 mediaSourceID: source.mediaSourceID,
                 fileURL: destination,
                 displayName: proposedName.isEmpty ? safeName : proposedName,
                 format: safeExtension
             )
+            try persistDownloadedSubtitleAsset(asset)
+            downloadedExternalSubtitleAsset = asset
             subtitleDownloadStatus = "Undertexten är nedladdad och sparad lokalt för den valda versionen."
         } catch {
             subtitleDownloadStatus = error.localizedDescription
@@ -384,10 +447,7 @@ final class AppState: ObservableObject {
         resolvedPlaybackSource = nil
         selectedSubtitleTracks = []
         externalSubtitleResults = []
-        downloadedExternalSubtitleURL = nil
-        downloadedExternalSubtitleName = nil
-        downloadedSubtitleMediaSourceID = nil
-        downloadedExternalSubtitleAsset = nil
+        clearDownloadedSubtitleAsset()
         subtitleDownloadStatus = nil
         isAuthenticated = false
         serverName = nil
