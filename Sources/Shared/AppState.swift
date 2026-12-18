@@ -357,7 +357,7 @@ final class AppState: ObservableObject {
             try await engine.loadExternalSubtitle(asset)
             subtitleDownloadStatus = "Den externa undertexten har skickats till spelaren."
         } catch {
-            subtitleDownloadStatus = "Spelaren kunde inte aktivera undertexten: \\(error.localizedDescription)"
+            subtitleDownloadStatus = "Spelaren kunde inte aktivera undertexten: \(error.localizedDescription)"
         }
     }
 
@@ -366,7 +366,7 @@ final class AppState: ObservableObject {
             try await engine.disableExternalSubtitles()
             subtitleDownloadStatus = "Extern undertext är avstängd."
         } catch {
-            subtitleDownloadStatus = "Spelaren kunde inte stänga av undertexten: \\(error.localizedDescription)"
+            subtitleDownloadStatus = "Spelaren kunde inte stänga av undertexten: \(error.localizedDescription)"
         }
     }
 
