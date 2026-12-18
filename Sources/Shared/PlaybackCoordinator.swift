@@ -89,6 +89,11 @@ final class PlaybackCoordinator: ObservableObject {
             guard sessionID == newSessionID else { return }
             lastError = error.localizedDescription
             snapshot = PlaybackEngineSnapshot(status: .failed(error.localizedDescription))
+            // A prepare/play failure can still leave native resources allocated.
+            // Tear the engine down before releasing the session or reporting stop.
+            engine.pause()
+            await engine.stop()
+            guard sessionID == newSessionID else { return }
             await reportStopped(item, source, snapshot.position, true, currentPlaySessionID)
             clearSession(ifMatching: newSessionID)
         }
