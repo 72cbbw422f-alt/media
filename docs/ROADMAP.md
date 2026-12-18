@@ -6,20 +6,24 @@
 - [x] Define single Jellyfin URL + username + password connection.
 - [x] Define iPhone, iPad and Apple TV scope.
 - [x] Document playback and subtitle requirements.
-- [ ] Inspect available toolchain and choose app project structure.
+- [x] Add an XcodeGen project definition for shared iOS and tvOS targets.
+- [x] Add initial STUDIO SwiftUI shell and Keychain token storage.
 
 ## Phase 1 — Integration spike
 - [ ] Capture sanitized responses from the target Jellyfin-compatible server.
-- [ ] Validate sign-in and session behavior.
-- [ ] Read server capabilities and identify AIOStreams extensions.
-- [ ] Load catalogs, movie details, series, seasons and episodes.
-- [ ] Resolve a title to one or more playable media sources.
+- [x] Implement Jellyfin public-server discovery and username/password authentication.
+- [x] Detect the optional AIOStreams capability object.
+- [x] Implement initial movie/series catalog and Continue Watching requests.
+- [x] Implement AIOStreams-aware PlaybackInfo version discovery and source metadata models.
+- [ ] Validate sign-in and session behavior against the user's actual server.
+- [ ] Inspect real server responses and confirm AIOMetadata/AIOStreams endpoint variations.
+- [ ] Load seasons and episodes and verify pagination/catalog behavior.
 - [ ] Determine whether AIOStreams file selection is needed for multi-file releases.
 
 Exit: sign-in, catalog browsing and source resolution work against the real target server without separate addon credentials.
 
 ## Phase 2 — Playback engine decision
-- [ ] Build a minimal playback proof of concept.
+- [ ] Build a minimal playback proof of concept (AVPlayer vs alternative engine).
 - [ ] Test representative direct stream URLs and redirects.
 - [ ] Compare AVPlayer with a viable alternative engine.
 - [ ] Verify request headers, seeking, audio and subtitle tracks.
@@ -36,9 +40,11 @@ Exit: selected engine reliably plays the user's real streams on the first target
 - [ ] Implement dedicated tvOS navigation and focus states.
 
 ## Phase 4 — Subtitles
-- [ ] Display server-provided subtitle tracks and metadata.
+- [x] Display server-provided subtitle track metadata in the detail prototype.
 - [ ] Implement in-player language and track selection.
-- [ ] Integrate an approved online subtitle provider.
+- [x] Add an OpenSubtitles REST search/download client and build-time API-key injection.
+- [ ] Validate search against real title metadata and a registered app API key.
+- [ ] Integrate external subtitle download into the active playback session.
 - [ ] Search by movie/episode metadata and hash when available.
 - [ ] Download or stream subtitle files safely.
 - [ ] Inject and activate external subtitles without losing playback position where supported.
