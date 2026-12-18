@@ -486,6 +486,14 @@ struct MediaDetailView: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .textSelection(.enabled)
             }
+
+            // Jellyfin playback capabilities stay secondary to the AIOStreams formatter text.
+            HStack(spacing: 8) {
+                if source.supportsDirectPlay == true { capabilityLabel("Direct Play") }
+                if source.supportsDirectStream == true { capabilityLabel("Direct Stream") }
+                if source.supportsTranscoding == true { capabilityLabel("Transkodning") }
+                if let protocolName = source.protocolName { capabilityLabel(protocolName.uppercased()) }
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(12)
@@ -497,6 +505,15 @@ struct MediaDetailView: View {
             RoundedRectangle(cornerRadius: 11, style: .continuous)
                 .stroke(isSelected ? StudioTheme.accent.opacity(0.65) : Color.clear, lineWidth: 1)
         }
+    }
+
+    private func capabilityLabel(_ value: String) -> some View {
+        Text(value)
+            .font(.system(size: 10, weight: .medium))
+            .foregroundStyle(StudioTheme.secondaryText(for: colorScheme))
+            .padding(.horizontal, 7)
+            .padding(.vertical, 4)
+            .background(StudioTheme.canvas(for: colorScheme), in: Capsule())
     }
 
     private var subtitlesSection: some View {
