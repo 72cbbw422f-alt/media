@@ -39,6 +39,8 @@ Implementation must use current API documentation and sanitized responses from t
 
 Playback must validate direct stream URLs, redirects and request headers; source selection; track discovery; external subtitle injection; progress reporting; seeking; interruption recovery and next-episode transitions. Do not assume the server transcodes: AIOStreams documentation says streams are delivered directly, so the client must decode the returned format.
 
+The current source-resolution layer is engine-neutral. It binds the chosen Jellyfin `MediaSourceId` and `PlaySessionId` to a validated HTTP(S) URL, carries `RequiredHttpHeaders` without logging them, and prefers the server-provided `TranscodingUrl` only when direct play is unavailable. It preserves the AIOStreams formatter text as a separate presentation concern. This resolver prepares a source for an engine; it does not itself start playback.
+
 ## Authentication and security
 Use the Jellyfin authentication protocol and client identification headers as required. Store credentials/tokens in Keychain, never UserDefaults or source control. Redact authorization headers from logs, analytics and crash reports. Prefer HTTPS and warn clearly for insecure HTTP. Handle re-authentication according to server responses. Never send server credentials to subtitle providers.
 
