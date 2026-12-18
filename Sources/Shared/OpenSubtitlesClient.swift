@@ -255,13 +255,12 @@ actor OpenSubtitlesClient {
     }
 
     func download(fileID: Int, format: String = "srt") async throws -> (fileName: String, data: Data) {
-        guard let authorizationToken, !authorizationToken.isEmpty else {
-            throw OpenSubtitlesError.missingAccountToken
-        }
         var request = URLRequest(url: baseURL.appending(path: "download"))
         request.httpMethod = "POST"
         request.setValue(apiKey, forHTTPHeaderField: "Api-Key")
-        request.setValue("Bearer \(authorizationToken)", forHTTPHeaderField: "Authorization")
+        if let authorizationToken, !authorizationToken.isEmpty {
+            request.setValue("Bearer \(authorizationToken)", forHTTPHeaderField: "Authorization")
+        }
         request.setValue("WATCHLIST PLAYER v0.1.0", forHTTPHeaderField: "User-Agent")
         request.setValue("application/json", forHTTPHeaderField: "Accept")
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
