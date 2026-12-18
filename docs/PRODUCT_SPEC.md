@@ -46,10 +46,10 @@ AIOStreams may return several independently playable versions for the same movie
 - Show a version picker for movies and for every individual TV episode.
 - Preserve the server's ordering and release identity; do not silently sort away the server's preferred first result.
 - Each version is its own selectable row/card, with a clear selected state.
-- Show the formatter's version name and description/release string as supplied.
-- Show all available release metadata without inventing or normalizing missing values: resolution (2160p/1080p etc.), quality/source (BluRay REMUX, BluRay, WEB-DL, WEBRip etc.), video encode (H.264/HEVC/H.265/AV1), HDR/visual tags (HDR, HDR10+, Dolby Vision), audio tags (Atmos, DTS-HD MA, DD+), audio channel layout (5.1/7.1), languages, editions, release group, service, addon and indexer.
-- Show actual Jellyfin MediaStreams data when present: video codec/profile/dimensions/HDR metadata, audio codec/language/channel layout/bitrate, and subtitle tracks.
-- Show container, filename and file size when provided.
+- Render AIOStreams formatter output as the primary and authoritative version presentation: show its `name` and complete `description` exactly as returned, preserving line breaks, wording, symbols, labels and order. Never truncate the description or rebuild it from parsed metadata.
+- Do not append an app-generated summary of resolution, quality, encode, HDR, audio, language, release group, service, addon or indexer to the formatter card. Those values may support search/filtering later, but must not alter or duplicate the configured formatter presentation.
+- Keep technical Jellyfin `MediaStreams` information separate from the formatter text, in a clearly secondary technical-details area when needed.
+- Never infer a codec, language, resolution or HDR format from the title or filename if the server did not provide it.
 - Never infer a codec, language, resolution or HDR format from the title or filename if the server did not provide it.
 - A title with one available version may start directly, but the version details must still be inspectable.
 - For season packs or multi-file releases, resolve the correct episode file before playback; do not treat a season pack as a normal episode file.
