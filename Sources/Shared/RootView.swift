@@ -551,9 +551,9 @@ struct MediaDetailView: View {
                 }
                 if !appState.isSubtitleProviderAuthenticated {
                     VStack(alignment: .leading, spacing: 8) {
-                        Text("OpenSubtitles-konto")
+                        Text("OpenSubtitles-konto (valfritt)")
                             .font(.subheadline.weight(.semibold))
-                        Text("Sökning fungerar utan konto. Inloggning krävs för att hämta undertextfiler.")
+                        Text("Du kan söka och ladda ned med appnyckelns anonyma kvot. Logga in om du vill använda ditt personliga nedladdningsutrymme.")
                             .font(.caption)
                             .foregroundStyle(StudioTheme.secondaryText(for: colorScheme))
                         TextField("Användarnamn eller e-post", text: $subtitleProviderUsername)
@@ -575,7 +575,7 @@ struct MediaDetailView: View {
                         } label: {
                             HStack {
                                 if appState.isAuthenticatingSubtitleProvider { ProgressView() }
-                                Text("Logga in för nedladdning")
+                                Text("Logga in på konto")
                             }
                         }
                         .disabled(
@@ -587,7 +587,7 @@ struct MediaDetailView: View {
                     .padding(12)
                     .background(StudioTheme.elevated(for: colorScheme), in: RoundedRectangle(cornerRadius: 12))
                 } else {
-                    Label("OpenSubtitles är anslutet", systemImage: "checkmark.circle.fill")
+                    Label("OpenSubtitles-konto anslutet", systemImage: "checkmark.circle.fill")
                         .font(.caption)
                         .foregroundStyle(StudioTheme.accent)
                 }
