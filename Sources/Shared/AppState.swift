@@ -160,7 +160,7 @@ final class AppState: ObservableObject {
         let apiKey = Bundle.main.object(forInfoDictionaryKey: "OpenSubtitlesAPIKey") as? String ?? ""
         do {
             let provider = try OpenSubtitlesClient(apiKey: apiKey)
-            let mediaType = item.type == "Movie" ? "movie" : "all"
+            let mediaType = item.type == "Episode" ? "episode" : "movie"
             let query = SubtitleSearchQuery(
                 title: item.name,
                 year: item.productionYear,
