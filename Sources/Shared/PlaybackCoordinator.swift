@@ -67,9 +67,21 @@ final class PlaybackCoordinator: ObservableObject {
         do {
             try await engine.prepare(resolvedSource)
             guard sessionID == newSessionID else { return }
-            snapshot = engine.snapshot
+            let preparedSnapshot = engine.snapshot
+            if case .failed(let message) = preparedSnapshot.status {
+                throw PlaybackEngineError.engineFailed(message)
+            }
+            guard preparedSnapshot.status == .ready || preparedSnapshot.status == .playing else {
+                throw PlaybackEngineError.invalidPreparedState
+            }
+            snapshot = preparedSnapshot
+
             engine.play()
+            guard sessionID == newSessionID else { return }
             snapshot = engine.snapshot
+            if case .failed(let message) = snapshot.status {
+                throw PlaybackEngineError.engineFailed(message)
+            }
             await reportStarted(item, source, currentPlayMethod, snapshot.isSeekingAvailable, currentPlaySessionID)
             guard sessionID == newSessionID else { return }
             startReporting(for: newSessionID)
