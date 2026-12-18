@@ -102,7 +102,6 @@ final class PlaybackCoordinator: ObservableObject {
     }
 
     func stop(failed: Bool = false) async {
-        let endingSessionID = sessionID
         let stoppingSessionID = UUID()
         sessionID = stoppingSessionID
         reportingTask?.cancel()
