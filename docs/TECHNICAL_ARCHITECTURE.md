@@ -1,0 +1,76 @@
+# WATCHLIST PLAYER — Technical architecture
+
+## System boundary
+The app connects to one Jellyfin-compatible server URL. AIOStreams and AIOMetadata are already composed behind that endpoint. Do not recreate addon configuration or require separate logins.
+
+```text
+WATCHLIST PLAYER
+  ├─ Authentication/session
+  ├─ Catalog and metadata client
+  ├─ Version/stream resolver
+  ├─ Playback coordinator
+  ├─ Subtitle search and track coordinator
+  └─ STUDIO presentation layer
+          |
+          v
+Jellyfin-compatible API
+  ├─ Standard Jellyfin API
+  └─ Optional AIOStreams extensions
+          |
+          v
+Configured metadata and stream providers
+```
+
+## API strategy
+Use standard Jellyfin endpoints and response models as the baseline. Detect server capabilities and optional extensions rather than assuming every field exists.
+
+AIOStreams documents additional Jellyfin fields/endpoints. Server capability information can be exposed through `/System/Info/Public`; source/version data can be included in media-source responses; multi-file releases may require AIOStreams-specific file selection; subtitle enrichment can be requested separately so slow subtitle providers do not delay initial playback.
+
+Implementation must use current API documentation and sanitized responses from the actual target server. Treat extension fields as optional and fall back gracefully to standard Jellyfin behavior.
+
+## Suggested app layers
+**Presentation:** SwiftUI screens, navigation, focus handling and STUDIO design system. Keep iOS/iPadOS and tvOS navigation platform-specific while reusing domain components.
+
+**Domain:** ServerConnection, UserSession, LibrarySection, MediaItem, Series/Season/Episode, MediaSource/Version, PlaybackSession, AudioTrack, SubtitleTrack, SubtitleSearchResult and PlaybackProgress.
+
+**Data:** JellyfinAPIClient, AuthenticationRepository, CatalogRepository, PlaybackRepository, SubtitleProviderRepository, secure Keychain credential store and image cache.
+
+**Playback:** protocol-based PlaybackEngine. Evaluate AVPlayer first, but do not assume it supports every direct stream/container/codec combination. Compare AVPlayer with a suitable alternative such as libmpv/VLC in a focused proof of concept before choosing the production engine.
+
+Playback must validate direct stream URLs, redirects and request headers; source selection; track discovery; external subtitle injection; progress reporting; seeking; interruption recovery and next-episode transitions. Do not assume the server transcodes: AIOStreams documentation says streams are delivered directly, so the client must decode the returned format.
+
+## Authentication and security
+Use the Jellyfin authentication protocol and client identification headers as required. Store credentials/tokens in Keychain, never UserDefaults or source control. Redact authorization headers from logs, analytics and crash reports. Prefer HTTPS and warn clearly for insecure HTTP. Handle re-authentication according to server responses. Never send server credentials to subtitle providers.
+
+## Subtitle architecture
+Keep server-provided tracks separate from online search.
+
+Server tracks: read Jellyfin subtitle stream metadata. AIOStreams metadata may include language, label, forced and hearing-impaired flags; all are optional.
+
+Online search: define a provider interface such as:
+- searchMovie(title, year, language, optionalHash)
+- searchEpisode(series, season, episode, language, optionalHash)
+- downloadSubtitle(result)
+
+OpenSubtitles is a candidate subject to API registration, terms and rate limits. Keep the provider replaceable.
+
+Rank matches using available evidence: exact media hash; exact title/episode and year; release-name match; language and format compatibility. Show match confidence and source details; never silently select a weak match. Support SRT and WebVTT first, then evaluate ASS/SSA conversion. PGS/VobSub image subtitles need separate handling.
+
+Use temporary/cache storage with bounded retention. Avoid persistent storage of provider credentials or unnecessary media data.
+
+## Platform strategy
+iOS/iPadOS: SwiftUI shell and native playback integration, validated on physical devices.
+tvOS: dedicated SwiftUI layout, focus engine and remote interaction. Test codec and subtitle behavior separately; do not assume parity with iOS.
+
+## Testing and observability
+Use redacted structured logs with request IDs and endpoint timing. Add unit tests for decoding, capability detection, URL normalization and subtitle matching; mock-server tests for auth/catalog; integration tests against a real Jellyfin-compatible AIOStreams endpoint; playback matrix for container, video/audio codec, HDR, subtitle format and network; UI tests for sign-in, navigation, focus and subtitle selection. Never commit secrets or personal server URLs.
+
+## Risks to retire early
+1. Direct stream compatibility across Apple devices.
+2. AIOStreams version/source selection requirements.
+3. Required headers and redirects versus engine support.
+4. Subtitle search quality, especially hash-dependent matching.
+5. External subtitle injection during playback.
+6. tvOS codec, focus and subtitle limitations.
+
+Resolve these with small spikes and real-server tests before broad UI implementation.
