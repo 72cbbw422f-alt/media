@@ -255,7 +255,7 @@ actor JellyfinClient {
         request.setValue("application/json", forHTTPHeaderField: "Accept")
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.setValue(
-            "MediaBrowser Client=\\"\\(clientName)\\", Device=\\"Apple\\", DeviceId=\\"watchlist-player-device\\", Version=\\"\\(clientVersion)\\"",
+            "MediaBrowser Client=\"\(clientName)\", Device=\"Apple\", DeviceId=\"watchlist-player-device\", Version=\"\(clientVersion)\"",
             forHTTPHeaderField: "X-Emby-Authorization"
         )
         request.setValue(token, forHTTPHeaderField: "X-Emby-Token")
