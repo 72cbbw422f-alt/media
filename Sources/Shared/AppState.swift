@@ -349,6 +349,21 @@ final class AppState: ObservableObject {
             if externalSubtitleResults.isEmpty {
                 subtitleSearchError = "Inga undertexter hittades på det valda språket."
             }
+        } catch OpenSubtitlesError.httpError(401) {
+            // Search is available with the application key alone. If a VIP
+            // session has expired, clear it and retry against the public host.
+            KeychainStore.delete(account: "opensubtitles-access-token")
+            KeychainStore.delete(account: "opensubtitles-api-host")
+            subtitleProviderAccountStatus = "OpenSubtitles-inloggningen har gått ut. Sökningen fortsätter utan konto."
+            do {
+                let fallbackProvider = try OpenSubtitlesClient(apiKey: apiKey)
+                externalSubtitleResults = try await fallbackProvider.search(query)
+                if externalSubtitleResults.isEmpty {
+                    subtitleSearchError = "Inga undertexter hittades på det valda språket."
+                }
+            } catch {
+                subtitleSearchError = error.localizedDescription
+            }
         } catch {
             subtitleSearchError = error.localizedDescription
         }
