@@ -7,13 +7,18 @@ final class AppState: ObservableObject {
     @Published var isConnecting = false
     @Published var isAuthenticated = false
     @Published var isLoadingLibrary = false
+    @Published var isLoadingVersions = false
+    @Published var isLoadingSubtitles = false
     @Published var serverName: String?
     @Published var serverVersion: String?
     @Published var aiostreamsVersion: String?
     @Published var errorMessage: String?
     @Published var libraryError: String?
+    @Published var playbackError: String?
     @Published var mediaItems: [JellyfinMediaItem] = []
     @Published var continueWatching: [JellyfinMediaItem] = []
+    @Published var selectedSources: [JellyfinMediaSource] = []
+    @Published var selectedSubtitleTracks: [JellyfinMediaStream] = []
     @Published var preferredAppearance = "system"
 
     private var accessToken: String?
@@ -77,6 +82,52 @@ final class AppState: ObservableObject {
         }
     }
 
+    func loadVersions(for item: JellyfinMediaItem) async {
+        guard let client, let accessToken, let userID else { return }
+        isLoadingVersions = true
+        playbackError = nil
+        selectedSources = []
+        selectedSubtitleTracks = []
+        defer { isLoadingVersions = false }
+        do {
+            let response = try await client.playbackInfo(
+                itemID: item.id,
+                userID: userID,
+                token: accessToken,
+                fresh: true,
+                skipSubtitles: true
+            )
+            selectedSources = response.mediaSources ?? []
+            if selectedSources.isEmpty {
+                playbackError = response.errorCode ?? "Servern returnerade inga spelbara versioner."
+            }
+        } catch {
+            playbackError = error.localizedDescription
+        }
+    }
+
+    func loadSubtitleTracks(for item: JellyfinMediaItem, source: JellyfinMediaSource) async {
+        guard let client, let accessToken, let userID else { return }
+        isLoadingSubtitles = true
+        playbackError = nil
+        defer { isLoadingSubtitles = false }
+        do {
+            let response = try await client.playbackInfo(
+                itemID: item.id,
+                userID: userID,
+                token: accessToken,
+                fresh: false,
+                skipSubtitles: false
+            )
+            let matchingSource = response.mediaSources?.first { $0.id == source.id }
+            selectedSubtitleTracks = matchingSource?.mediaStreams?.filter {
+                $0.type?.lowercased() == "subtitle"
+            } ?? []
+        } catch {
+            playbackError = error.localizedDescription
+        }
+    }
+
     func signOut() {
         KeychainStore.delete(account: "jellyfin-access-token")
         KeychainStore.delete(account: "jellyfin-server-url")
@@ -85,6 +136,8 @@ final class AppState: ObservableObject {
         userID = nil
         mediaItems = []
         continueWatching = []
+        selectedSources = []
+        selectedSubtitleTracks = []
         isAuthenticated = false
         serverName = nil
         serverVersion = nil
