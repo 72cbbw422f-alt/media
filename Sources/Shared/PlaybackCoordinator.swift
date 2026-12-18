@@ -145,17 +145,19 @@ final class PlaybackCoordinator: ObservableObject {
         }
     }
 
-    private func reportCurrentSnapshot() {
+    private func reportCurrentSnapshot() async {
         guard let item = currentItem, let source = currentSource, let engine else { return }
+        let reportSessionID = sessionID
         snapshot = engine.snapshot
-        let isPaused = snapshot.status == .paused
-        Task { [weak self] in
-            guard let self else { return }
-            await self.reportProgress(
-                item, source, self.snapshot.position, isPaused, self.currentPlayMethod,
-                self.snapshot.selectedAudioStreamIndex, self.snapshot.selectedSubtitleStreamIndex
-            )
-        }
+        let reportSnapshot = snapshot
+        await reportProgress(
+            item, source, reportSnapshot.position,
+            reportSnapshot.status == .paused, currentPlayMethod,
+            reportSnapshot.selectedAudioStreamIndex, reportSnapshot.selectedSubtitleStreamIndex
+        )
+        // A report may suspend while the user switches sources. Never let a
+        // late completion mutate the newly active session's state.
+        guard sessionID == reportSessionID else { return }
     }
 
     private func clearSession(ifMatching id: UUID) {
