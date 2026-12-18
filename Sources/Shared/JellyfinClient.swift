@@ -295,14 +295,24 @@ struct AIOStreamsSourceInfo: Decodable {
     let release: String?
     let name: String?
     let description: String?
+    let filename: String?
+    let folderName: String?
     let resolution: String?
     let quality: String?
     let encode: String?
     let releaseGroup: String?
+    let indexer: String?
     let service: String?
     let addon: String?
+    let audioTags: [String]?
     let audioChannels: [String]?
     let languages: [String]?
+    let visualTags: [String]?
+    let editions: [String]?
+    let index: Int?
+    let seMatched: String?
+    let regexMatched: String?
+    let seadex: String?
 }
 
 struct JellyfinMediaStream: Decodable, Identifiable {
