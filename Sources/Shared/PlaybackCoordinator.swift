@@ -160,6 +160,10 @@ final class PlaybackCoordinator: ObservableObject {
 
         let stoppingSessionID = UUID()
         sessionID = stoppingSessionID
+        // Close the public control surface immediately. MainActor methods can
+        // re-enter while teardown awaits network or native-engine work; without
+        // this guard, a late pause/resume/seek could race the final snapshot.
+        isActive = false
         reportingTask?.cancel()
         reportingTask = nil
 
@@ -177,17 +181,21 @@ final class PlaybackCoordinator: ObservableObject {
             await pendingProgressReport?.value
             if let item, let source {
                 activeEngine?.pause()
+                let finalSnapshot: PlaybackEngineSnapshot
                 if let activeEngine {
-                    self.snapshot = activeEngine.snapshot
+                    finalSnapshot = activeEngine.snapshot
+                    self.snapshot = finalSnapshot
                     await self.reportProgress(
-                        item, source, self.snapshot.position,
-                        self.snapshot.status == .paused, playMethod,
-                        self.snapshot.selectedAudioStreamIndex, self.snapshot.selectedSubtitleStreamIndex,
+                        item, source, finalSnapshot.position,
+                        finalSnapshot.status == .paused, playMethod,
+                        finalSnapshot.selectedAudioStreamIndex, finalSnapshot.selectedSubtitleStreamIndex,
                         playSessionID
                     )
                     await activeEngine.stop()
+                } else {
+                    finalSnapshot = self.snapshot
                 }
-                await self.reportStopped(item, source, self.snapshot.position, failed, playSessionID)
+                await self.reportStopped(item, source, finalSnapshot.position, failed, playSessionID)
             } else if let activeEngine {
                 await activeEngine.stop()
             }
