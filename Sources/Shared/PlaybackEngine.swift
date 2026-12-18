@@ -68,6 +68,8 @@ enum PlaybackEngineError: LocalizedError {
     case notPrepared
     case unsupportedTrackSelection
     case unsupportedSeeking
+    case invalidPreparedState
+    case engineFailed(String)
 
     var errorDescription: String? {
         switch self {
@@ -77,6 +79,10 @@ enum PlaybackEngineError: LocalizedError {
             return "Den valda spelarmotorn stöder inte spårvalet."
         case .unsupportedSeeking:
             return "Det går inte att söka i den här strömmen."
+        case .invalidPreparedState:
+            return "Spelarmotorn blev inte redo efter att uppspelningskällan förberetts."
+        case .engineFailed(let message):
+            return message.isEmpty ? "Spelarmotorn rapporterade ett uppspelningsfel." : message
         }
     }
 }
