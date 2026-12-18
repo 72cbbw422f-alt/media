@@ -1,4 +1,5 @@
 import Foundation
+import Combine
 
 /// Owns one playback session and serializes its lifecycle reports to Jellyfin.
 /// The coordinator deliberately knows nothing about SwiftUI or a concrete engine.
@@ -98,12 +99,11 @@ final class PlaybackCoordinator: ObservableObject {
         reportingTask = nil
 
         guard let item = currentItem, let source = currentSource else {
-            engine?.stop()
+            if let engine { await engine.stop() }
             clearSession(ifMatching: endingSessionID)
             return
         }
 
-        let finalPosition = engine?.snapshot.position ?? snapshot.position
         let activeEngine = engine
         activeEngine?.pause()
         if let activeEngine {
@@ -117,7 +117,6 @@ final class PlaybackCoordinator: ObservableObject {
         }
         await reportStopped(item, source, snapshot.position, failed)
         clearSession(ifMatching: endingSessionID)
-        _ = finalPosition
     }
 
     private func startReporting(for id: UUID) {
@@ -131,11 +130,15 @@ final class PlaybackCoordinator: ObservableObject {
                 }
                 guard let self, self.sessionID == id, self.isActive else { return }
                 await self.reportCurrentSnapshot()
-                if self.snapshot.status == .ended || {
-                    if case .failed = self.snapshot.status { return true }
-                    return false
-                }() {
-                    await self.stop(failed: self.snapshot.status != .ended)
+                let ended = self.snapshot.status == .ended
+                let failed: Bool
+                if case .failed = self.snapshot.status {
+                    failed = true
+                } else {
+                    failed = false
+                }
+                if ended || failed {
+                    await self.stop(failed: failed)
                     return
                 }
             }
