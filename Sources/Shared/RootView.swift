@@ -3,6 +3,7 @@ import SwiftUI
 struct RootView: View {
     @EnvironmentObject private var appState: AppState
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
         Group {
@@ -14,6 +15,10 @@ struct RootView: View {
         }
         .background(StudioTheme.canvas(for: colorScheme).ignoresSafeArea())
         .animation(.easeInOut(duration: 0.2), value: appState.isAuthenticated)
+        .onChange(of: scenePhase) { _, phase in
+            guard phase == .active else { return }
+            Task { await appState.applicationDidBecomeActive() }
+        }
     }
 }
 
