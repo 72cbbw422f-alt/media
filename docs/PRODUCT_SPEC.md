@@ -39,6 +39,22 @@ Use available width with sidebar/split navigation, multi-column poster grids and
 ## Apple TV
 Dedicated television-first navigation, strong focus states, Siri Remote behavior, large artwork and readable typography. Do not reuse the iPhone tab bar as tvOS navigation. Test playback and track menus separately on tvOS.
 
+## Version picker — first-class feature
+
+AIOStreams may return several independently playable versions for the same movie or TV episode. The app must never collapse these into one generic Play action when multiple versions are available.
+
+- Show a version picker for movies and for every individual TV episode.
+- Preserve the server's ordering and release identity; do not silently sort away the server's preferred first result.
+- Each version is its own selectable row/card, with a clear selected state.
+- Show the formatter's version name and description/release string as supplied.
+- Show all available release metadata without inventing or normalizing missing values: resolution (2160p/1080p etc.), quality/source (BluRay REMUX, BluRay, WEB-DL, WEBRip etc.), video encode (H.264/HEVC/H.265/AV1), HDR/visual tags (HDR, HDR10+, Dolby Vision), audio tags (Atmos, DTS-HD MA, DD+), audio channel layout (5.1/7.1), languages, editions, release group, service, addon and indexer.
+- Show actual Jellyfin MediaStreams data when present: video codec/profile/dimensions/HDR metadata, audio codec/language/channel layout/bitrate, and subtitle tracks.
+- Show container, filename and file size when provided.
+- Never infer a codec, language, resolution or HDR format from the title or filename if the server did not provide it.
+- A title with one available version may start directly, but the version details must still be inspectable.
+- For season packs or multi-file releases, resolve the correct episode file before playback; do not treat a season pack as a normal episode file.
+- AIOStreams-only playback capabilities (torrent, Usenet, YouTube and special required headers) must be advertised in the playback request only when the corresponding client handler is implemented and tested.
+
 ## Subtitles — first-class feature
 - List tracks advertised by the server for the selected version.
 - Show language, release label, forced and SDH/hearing-impaired metadata when provided.
