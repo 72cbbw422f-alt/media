@@ -31,6 +31,7 @@ final class AppState: ObservableObject {
     @Published var downloadedExternalSubtitleURL: URL?
     @Published var downloadedExternalSubtitleName: String?
     @Published var downloadedSubtitleMediaSourceID: String?
+    @Published var downloadedExternalSubtitleAsset: ExternalSubtitleAsset?
     @Published var subtitleDownloadStatus: String?
     @Published var preferredAppearance = "system"
 
@@ -151,6 +152,7 @@ final class AppState: ObservableObject {
                 downloadedExternalSubtitleURL = nil
                 downloadedExternalSubtitleName = nil
                 downloadedSubtitleMediaSourceID = nil
+                downloadedExternalSubtitleAsset = nil
                 subtitleDownloadStatus = nil
             }
             playbackError = nil
@@ -313,7 +315,7 @@ final class AppState: ObservableObject {
             let fileExtension = URL(fileURLWithPath: proposedName).pathExtension.lowercased()
             let safeExtension = allowedExtensions.contains(fileExtension) ? fileExtension : "srt"
             let directory = try FileManager.default.url(
-                for: .cachesDirectory,
+                for: .applicationSupportDirectory,
                 in: .userDomainMask,
                 appropriateFor: nil,
                 create: true
@@ -327,6 +329,13 @@ final class AppState: ObservableObject {
             downloadedExternalSubtitleURL = destination
             downloadedExternalSubtitleName = proposedName.isEmpty ? safeName : proposedName
             downloadedSubtitleMediaSourceID = source.mediaSourceID
+            downloadedExternalSubtitleAsset = ExternalSubtitleAsset(
+                itemID: item.id,
+                mediaSourceID: source.mediaSourceID,
+                fileURL: destination,
+                displayName: proposedName.isEmpty ? safeName : proposedName,
+                format: safeExtension
+            )
             subtitleDownloadStatus = "Undertexten är nedladdad och sparad lokalt för den valda versionen."
         } catch {
             subtitleDownloadStatus = error.localizedDescription
@@ -350,6 +359,7 @@ final class AppState: ObservableObject {
         downloadedExternalSubtitleURL = nil
         downloadedExternalSubtitleName = nil
         downloadedSubtitleMediaSourceID = nil
+        downloadedExternalSubtitleAsset = nil
         subtitleDownloadStatus = nil
         isAuthenticated = false
         serverName = nil
