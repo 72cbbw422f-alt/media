@@ -16,6 +16,8 @@ struct JellyfinMediaItem: Decodable, Identifiable {
     let type: String?
     let overview: String?
     let productionYear: Int?
+    let parentIndexNumber: Int?
+    let indexNumber: Int?
     let runTimeTicks: Int?
     let genres: [String]?
     let providerIDs: [String: String]?
