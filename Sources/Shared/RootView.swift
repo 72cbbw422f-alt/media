@@ -466,87 +466,26 @@ struct MediaDetailView: View {
     private func versionRow(_ source: JellyfinMediaSource, index: Int) -> some View {
         let info = source.aiostreams
         let isSelected = selectedSourceID == source.id
-        return VStack(alignment: .leading, spacing: 7) {
+
+        return VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .firstTextBaseline) {
-                Text(info?.name ?? source.name ?? "Version \(index + 1)")
+                Text(info?.name ?? source.name ?? "Version \\(index + 1)")
                     .font(.subheadline.weight(.semibold))
-                    .lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 8)
                 if isSelected {
                     Image(systemName: "checkmark.circle.fill")
                         .foregroundStyle(StudioTheme.accent)
                 }
             }
+
             if let description = info?.description, !description.isEmpty {
                 Text(description)
                     .font(.caption)
                     .foregroundStyle(StudioTheme.secondaryText(for: colorScheme))
-                    .lineLimit(3)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .textSelection(.enabled)
             }
-            metadataLine([
-                info?.resolution,
-                info?.quality,
-                info?.encode,
-                info?.visualTags?.joined(separator: " · ")
-            ])
-            metadataLine([
-                info?.audioTags?.joined(separator: " · "),
-                info?.audioChannels?.joined(separator: " / "),
-                info?.languages?.joined(separator: ", ")
-            ])
-            metadataLine([
-                info?.releaseGroup,
-                info?.service,
-                info?.addon,
-                info?.indexer
-            ])
-            if let filename = info?.filename, !filename.isEmpty {
-                Text(filename)
-                    .font(.caption2.monospaced())
-                    .foregroundStyle(StudioTheme.secondaryText(for: colorScheme))
-                    .lineLimit(2)
-            } else if let release = info?.release, !release.isEmpty {
-                Text(release)
-                    .font(.caption2)
-                    .foregroundStyle(StudioTheme.secondaryText(for: colorScheme))
-                    .lineLimit(2)
-            }
-            let videoTracks = source.mediaStreams?.filter { $0.type?.lowercased() == "video" } ?? []
-            let audioTracks = source.mediaStreams?.filter { $0.type?.lowercased() == "audio" } ?? []
-            ForEach(videoTracks) { track in
-                metadataLine([
-                    "Video",
-                    track.codec?.uppercased(),
-                    track.profile,
-                    track.width.flatMap { width in track.height.map { "\(width)×\($0)" } },
-                    track.colorTransfer,
-                    track.colorPrimaries
-                ])
-            }
-            ForEach(audioTracks) { track in
-                metadataLine([
-                    "Ljud",
-                    track.displayTitle,
-                    track.language,
-                    track.codec?.uppercased(),
-                    track.channels.map { "\($0) ch" },
-                    track.channelLayout,
-                    track.bitRate.map { "\(Int(Double($0) / 1000)) kb/s" }
-                ])
-            }
-            HStack {
-                if let size = source.size {
-                    Text(ByteCountFormatter.string(fromByteCount: size, countStyle: .file))
-                }
-                if let container = source.container {
-                    Text(container.uppercased())
-                }
-                if let edition = info?.editions?.joined(separator: ", "), !edition.isEmpty {
-                    Text(edition)
-                }
-            }
-            .font(.caption2)
-            .foregroundStyle(StudioTheme.secondaryText(for: colorScheme))
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(12)
@@ -557,17 +496,6 @@ struct MediaDetailView: View {
         .overlay {
             RoundedRectangle(cornerRadius: 11, style: .continuous)
                 .stroke(isSelected ? StudioTheme.accent.opacity(0.65) : Color.clear, lineWidth: 1)
-        }
-    }
-
-    @ViewBuilder
-    private func metadataLine(_ values: [String?]) -> some View {
-        let text = values.compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: "  ·  ")
-        if !text.isEmpty {
-            Text(text)
-                .font(.caption)
-                .foregroundStyle(StudioTheme.secondaryText(for: colorScheme))
-                .fixedSize(horizontal: false, vertical: true)
         }
     }
 
