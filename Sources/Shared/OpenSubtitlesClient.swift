@@ -90,6 +90,10 @@ struct OpenSubtitleFile: Decodable, Identifiable {
     }
 }
 
+struct OpenSubtitleLoginResponse: Decodable {
+    let token: String
+}
+
 struct OpenSubtitleDownloadResponse: Decodable {
     let link: URL
     let fileName: String
@@ -105,6 +109,7 @@ enum OpenSubtitlesError: LocalizedError {
     case invalidDownloadURL
     case invalidResponse
     case unsupportedSubtitleFormat
+    case missingAccountToken
     case httpError(Int)
 
     var errorDescription: String? {
@@ -113,6 +118,7 @@ enum OpenSubtitlesError: LocalizedError {
         case .invalidDownloadURL: return "OpenSubtitles returnerade ingen giltig nedladdningslänk."
         case .invalidResponse: return "OpenSubtitles skickade ett oväntat svar."
         case .unsupportedSubtitleFormat: return "Undertexten har ett format som appen inte kan hantera."
+        case .missingAccountToken: return "Logga in på OpenSubtitles för att kunna ladda ned undertexter."
         case let .httpError(code): return "OpenSubtitles-fel (\(code))."
         }
     }
@@ -123,13 +129,40 @@ enum OpenSubtitlesError: LocalizedError {
 actor OpenSubtitlesClient {
     private let apiKey: String
     private let session: URLSession
+    private let authorizationToken: String?
     private let baseURL = URL(string: "https://api.opensubtitles.com/api/v1")!
 
-    init(apiKey: String, session: URLSession = .shared) throws {
+    init(apiKey: String, authorizationToken: String? = nil, session: URLSession = .shared) throws {
         let cleaned = apiKey.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !cleaned.isEmpty else { throw OpenSubtitlesError.missingAPIKey }
         self.apiKey = cleaned
+        self.authorizationToken = authorizationToken?.trimmingCharacters(in: .whitespacesAndNewlines)
         self.session = session
+    }
+
+    func login(username: String, password: String) async throws -> String {
+        let cleanUsername = username.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !cleanUsername.isEmpty, !password.isEmpty else {
+            throw OpenSubtitlesError.invalidResponse
+        }
+
+        var request = URLRequest(url: baseURL.appending(path: "login"))
+        request.httpMethod = "POST"
+        request.setValue(apiKey, forHTTPHeaderField: "Api-Key")
+        request.setValue("WATCHLIST PLAYER v0.1.0", forHTTPHeaderField: "User-Agent")
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.httpBody = try JSONSerialization.data(withJSONObject: [
+            "username": cleanUsername,
+            "password": password
+        ])
+
+        let (data, response) = try await session.data(for: request)
+        guard let http = response as? HTTPURLResponse else { throw OpenSubtitlesError.invalidResponse }
+        guard (200..<300).contains(http.statusCode) else { throw OpenSubtitlesError.httpError(http.statusCode) }
+        let result = try JSONDecoder().decode(OpenSubtitleLoginResponse.self, from: data)
+        guard !result.token.isEmpty else { throw OpenSubtitlesError.invalidResponse }
+        return result.token
     }
 
     func search(_ query: SubtitleSearchQuery) async throws -> [OpenSubtitleRecord] {
@@ -222,9 +255,13 @@ actor OpenSubtitlesClient {
     }
 
     func download(fileID: Int, format: String = "srt") async throws -> (fileName: String, data: Data) {
+        guard let authorizationToken, !authorizationToken.isEmpty else {
+            throw OpenSubtitlesError.missingAccountToken
+        }
         var request = URLRequest(url: baseURL.appending(path: "download"))
         request.httpMethod = "POST"
         request.setValue(apiKey, forHTTPHeaderField: "Api-Key")
+        request.setValue("Bearer \(authorizationToken)", forHTTPHeaderField: "Authorization")
         request.setValue("WATCHLIST PLAYER v0.1.0", forHTTPHeaderField: "User-Agent")
         request.setValue("application/json", forHTTPHeaderField: "Accept")
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
