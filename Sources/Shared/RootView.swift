@@ -306,6 +306,7 @@ struct MediaDetailView: View {
     @EnvironmentObject private var appState: AppState
     @Environment(\.colorScheme) private var colorScheme
     @State private var selectedSourceID: String?
+    @State private var subtitleLanguage = "sv"
 
     var body: some View {
         ScrollView {
@@ -410,12 +411,27 @@ struct MediaDetailView: View {
                             }
                         }
                         if item.type == "Movie" {
+                            HStack {
+                                Text("Språk")
+                                    .font(.caption)
+                                    .foregroundStyle(StudioTheme.secondaryText(for: colorScheme))
+                                Picker("Språk", selection: $subtitleLanguage) {
+                                    Text("Svenska").tag("sv")
+                                    Text("Engelska").tag("en")
+                                    Text("Norska").tag("no")
+                                    Text("Danska").tag("da")
+                                    Text("Finska").tag("fi")
+                                    Text("Tyska").tag("de")
+                                    Text("Franska").tag("fr")
+                                }
+                                .pickerStyle(.menu)
+                            }
                             Button {
-                                Task { await appState.searchExternalSubtitles(for: item, language: "sv") }
+                                Task { await appState.searchExternalSubtitles(for: item, language: subtitleLanguage) }
                             } label: {
                                 HStack {
                                     Image(systemName: "magnifyingglass")
-                                    Text("Sök svenska undertexter")
+                                    Text("Sök externa undertexter")
                                     Spacer()
                                     if appState.isSearchingExternalSubtitles { ProgressView() }
                                 }
