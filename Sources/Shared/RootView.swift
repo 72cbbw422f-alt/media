@@ -595,10 +595,50 @@ struct MediaDetailView: View {
                         Text(result.attributes.release ?? result.attributes.featureDetails?.title ?? "Undertext")
                             .font(.subheadline)
                             .lineLimit(2)
+
+                        HStack(spacing: 10) {
+                            if let season = result.attributes.featureDetails?.seasonNumber,
+                               let episode = result.attributes.featureDetails?.episodeNumber {
+                                Text(String(format: "S%02d · E%02d", season, episode))
+                                    .font(.caption2.monospaced())
+                                    .foregroundStyle(StudioTheme.secondaryText(for: colorScheme))
+                            }
+                            Spacer()
+                            Button {
+                                Task { await appState.downloadExternalSubtitle(result, for: item) }
+                            } label: {
+                                HStack(spacing: 5) {
+                                    if appState.downloadingSubtitleID == result.id {
+                                        ProgressView()
+                                    } else {
+                                        Image(systemName: "arrow.down.circle")
+                                    }
+                                    Text("Ladda ned")
+                                }
+                                .font(.caption.weight(.medium))
+                            }
+                            .disabled(appState.isDownloadingExternalSubtitle || appState.resolvedPlaybackSource?.itemID != item.id)
+                        }
                     }
                     .padding(.vertical, 7)
                 }
-                Text("Val av spår visas här. Själva uppspelningen och aktiveringen av externa spår kopplas till spelarmotorn.")
+                if let status = appState.subtitleDownloadStatus {
+                    Text(status)
+                        .font(.caption)
+                        .foregroundStyle(StudioTheme.secondaryText(for: colorScheme))
+                }
+                if let name = appState.downloadedExternalSubtitleName,
+                   let url = appState.downloadedExternalSubtitleURL,
+                   appState.resolvedPlaybackSource?.itemID == item.id {
+                    Label("Nedladdad: \(name)", systemImage: "checkmark.circle")
+                        .font(.caption)
+                        .foregroundStyle(StudioTheme.accent)
+                    Text(url.lastPathComponent)
+                        .font(.caption2.monospaced())
+                        .foregroundStyle(StudioTheme.secondaryText(for: colorScheme))
+                        .textSelection(.enabled)
+                }
+                Text("Undertexten sparas lokalt. Aktivering i videon kopplas in när spelarmotorn är på plats.")
                     .font(.caption)
                     .foregroundStyle(StudioTheme.secondaryText(for: colorScheme))
             }
