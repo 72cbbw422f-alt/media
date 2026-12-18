@@ -75,6 +75,33 @@ Useful official references:
 
 Do not treat examples using `:http-header` from unofficial wrappers or forum posts as proof of a supported upstream API. This is now a **release-blocking proof-of-concept gate** for any AIOStreams source that supplies `RequiredHttpHeaders`.
 
+
+#### New finding: libVLC 4 has an origin-scoped Bearer-token API
+
+Inspection of the exact VLCKit 4.0.0-b1 headers found a useful API that was not captured in the earlier assessment:
+
+- `VLCLibrary.addHTTPAuthToken(forOrigin:realm:scopes:)` is declared in the public `VLCLibrary.h` header.
+- It registers a Bearer token for one HTTPS origin for the lifetime of that library instance.
+- A nil realm and nil scopes match broadly for that origin; the token is not a generic arbitrary-header dictionary.
+- The API documentation says Basic credentials take precedence if both are present.
+- The underlying libVLC 4 API is `libvlc_add_http_auth_token`, introduced in LibVLC 4.0.0.
+
+Official references:
+- Exact VLCKit 4.0.0-b1 public header: https://github.com/videolan/vlckit/blob/56354b86dcb3a2d0900f9d70fb9a5f725211260d/Headers/Public/VLCLibrary.h
+- LibVLC core API: https://videolan.videolan.me/vlc/master/group__libvlc__core.html
+
+This is promising for sources whose required authentication is specifically an `Authorization: Bearer <token>` header and whose requests remain within the registered origin. It does **not** solve arbitrary AIOStreams headers such as Referer, Origin, custom CDN keys, vendor-specific headers, or per-path header policies. It also creates a lifecycle/security question: tokens are held at library-instance scope, so source switching and multiple server origins must not leak credentials across playback sessions.
+
+Before using it, test redirect behavior across same-origin and cross-origin destinations and prove that the correct token is attached only to the intended origin. Never place tokens in VLC option strings or diagnostic logs.
+
+#### Custom media callbacks are not yet a proven HLS/DASH solution
+
+LibVLC 4 also exposes `libvlc_media_new_callbacks` with open/read/seek/close callbacks. The callback contract is asynchronous and its open callback must be reentrant when a media object is shared by multiple players. This may allow a custom transport for a single media resource, but it does not by itself prove that HLS/DASH demuxers will route every child playlist, segment, key and subtitle request through the same callback transport.
+
+Treat callbacks as a separate research path, not as a substitute for end-to-end child-request testing. Official API: https://videolan.videolan.me/vlc/master/group__libvlc__media.html
+
+**Updated conclusion:** libVLC 4 has a first-class Bearer-token mechanism, which improves the outlook for common token-authenticated sources. General arbitrary-header propagation remains unproven and remains a release-blocking gate.
+
 #### Required header test
 
 Use a disposable test endpoint and non-production credentials. Verify, with server-side request logs, that every required header reaches:
