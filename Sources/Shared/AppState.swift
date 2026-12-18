@@ -292,6 +292,21 @@ final class AppState: ObservableObject {
         return Int64(min(position, maximumSeconds) * 10_000_000)
     }
 
+    private func playbackReportFailureDescription(_ error: Error) -> String {
+        if case JellyfinClientError.httpError(let status, _) = error, status == 401 {
+            return "Jellyfin avvisade uppspelningsrapporten (401). Inloggningen kan ha gått ut; anslut till servern igen när uppspelningen är avslutad."
+        }
+        if let urlError = error as? URLError {
+            switch urlError.code {
+            case .notConnectedToInternet, .networkConnectionLost, .cannotConnectToHost, .cannotFindHost, .timedOut:
+                return "Ingen kontakt med Jellyfin just nu. Uppspelningen kan fortsätta, men positionen synkroniseras inte förrän serverkontakten fungerar igen."
+            default:
+                break
+            }
+        }
+        return error.localizedDescription
+    }
+
     func reportPlaybackStarted(
         for item: JellyfinMediaItem,
         source: JellyfinMediaSource,
@@ -311,7 +326,7 @@ final class AppState: ObservableObject {
             )
             playbackError = nil
         } catch {
-            playbackError = "Uppspelningen startade, men Jellyfin kunde inte registrera starten: \(error.localizedDescription)"
+            playbackError = "Uppspelningen startade, men Jellyfin kunde inte registrera starten: \(playbackReportFailureDescription(error))"
         }
     }
 
@@ -344,7 +359,7 @@ final class AppState: ObservableObject {
             }
         } catch {
             // Keep playback running, but expose a recoverable sync warning.
-            playbackError = "Uppspelningen fortsätter, men positionen kunde inte synkroniseras med Jellyfin: \(error.localizedDescription)"
+            playbackError = "Uppspelningen fortsätter, men positionen kunde inte synkroniseras med Jellyfin: \(playbackReportFailureDescription(error))"
         }
     }
 
@@ -367,7 +382,7 @@ final class AppState: ObservableObject {
                 token: accessToken
             )
         } catch {
-            playbackError = "Jellyfin kunde inte registrera att uppspelningen avslutades: \(error.localizedDescription)"
+            playbackError = "Jellyfin kunde inte registrera att uppspelningen avslutades: \(playbackReportFailureDescription(error))"
         }
     }
 
