@@ -85,6 +85,14 @@ final class AppState: ObservableObject {
         }
     }
 
+    private func removeManagedSubtitleFile(at url: URL) {
+        guard let directory = try? subtitleStorageDirectory() else { return }
+        let expectedPrefix = directory.standardizedFileURL.path + "/"
+        let filePath = url.standardizedFileURL.path
+        guard filePath.hasPrefix(expectedPrefix) else { return }
+        try? FileManager.default.removeItem(at: url)
+    }
+
     private func clearDownloadedSubtitleAsset() {
         if let asset = downloadedExternalSubtitleAsset,
            let directory = try? subtitleStorageDirectory() {
@@ -390,6 +398,7 @@ final class AppState: ObservableObject {
             downloadedExternalSubtitleURL = destination
             downloadedExternalSubtitleName = proposedName.isEmpty ? safeName : proposedName
             downloadedSubtitleMediaSourceID = source.mediaSourceID
+            let previousAsset = downloadedExternalSubtitleAsset
             let asset = ExternalSubtitleAsset(
                 itemID: item.id,
                 mediaSourceID: source.mediaSourceID,
@@ -397,8 +406,16 @@ final class AppState: ObservableObject {
                 displayName: proposedName.isEmpty ? safeName : proposedName,
                 format: safeExtension
             )
-            try persistDownloadedSubtitleAsset(asset)
+            do {
+                try persistDownloadedSubtitleAsset(asset)
+            } catch {
+                try? FileManager.default.removeItem(at: destination)
+                throw error
+            }
             downloadedExternalSubtitleAsset = asset
+            if let previousAsset, previousAsset.fileURL != asset.fileURL {
+                removeManagedSubtitleFile(at: previousAsset.fileURL)
+            }
             subtitleDownloadStatus = "Undertexten är nedladdad och sparad lokalt för den valda versionen."
         } catch {
             subtitleDownloadStatus = error.localizedDescription
