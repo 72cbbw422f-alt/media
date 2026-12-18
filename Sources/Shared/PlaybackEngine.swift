@@ -22,7 +22,7 @@ struct PlaybackEngineSnapshot: Equatable {
 
 /// A downloaded subtitle file tied to the exact Jellyfin source it belongs to.
 /// The URL points to an app-private local file and is passed to the playback engine.
-struct ExternalSubtitleAsset: Equatable, Identifiable {
+struct ExternalSubtitleAsset: Codable, Equatable, Identifiable {
     let id: UUID
     let itemID: String
     let mediaSourceID: String
