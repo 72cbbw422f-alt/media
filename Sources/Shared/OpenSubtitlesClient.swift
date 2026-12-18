@@ -216,8 +216,7 @@ actor OpenSubtitlesClient {
                 if leftRank != rightRank { return leftRank < rightRank }
                 return lhs.offset < rhs.offset
             }
-            .map(\\.element)
-    }
+            .map(\.element)
     }
 
     func download(fileID: Int, format: String = "srt") async throws -> (fileName: String, data: Data) {
