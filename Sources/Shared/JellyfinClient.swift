@@ -246,7 +246,7 @@ private struct JellyfinPlaybackInfoRequest: Encodable {
         case autoOpenLiveStream = "AutoOpenLiveStream"
         case fresh = "Fresh"
         case skipSubtitles = "SkipSubtitles"
-        case enableRequiredHTTPHeaders = "EnableRequiredHttpHeaders"
+        case enableRequiredHTTPHeaders = "EnableRequiredHTTPHeaders"
         case enableTorrents = "EnableTorrents"
         case enableUsenet = "EnableUsenet"
         case enableYouTube = "EnableYouTube"
