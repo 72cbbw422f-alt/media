@@ -146,7 +146,9 @@ final class AppState: ObservableObject {
                 title: item.name,
                 year: item.productionYear,
                 language: language,
-                mediaType: mediaType
+                mediaType: mediaType,
+                imdbID: item.providerIDs?["Imdb"],
+                tmdbID: item.providerIDs?["Tmdb"]
             )
             externalSubtitleResults = try await provider.search(query)
             if externalSubtitleResults.isEmpty {
