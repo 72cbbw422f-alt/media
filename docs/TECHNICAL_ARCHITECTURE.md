@@ -83,3 +83,8 @@ Use redacted structured logs with request IDs and endpoint timing. Add unit test
 6. tvOS codec, focus and subtitle limitations.
 
 Resolve these with small spikes and real-server tests before broad UI implementation.
+
+
+### Playback position reporting safeguards
+
+Jellyfin playback progress and stop endpoints expect positions in 100-nanosecond ticks. AppState now converts finite positive seconds through a shared bounded conversion helper. Negative, NaN and infinite positions become zero, and extremely large finite values are clamped before conversion so malformed engine snapshots cannot trap an integer conversion. This is defensive boundary validation; the playback engine must still provide monotonic, meaningful positions and the coordinator must avoid reporting stale snapshots after a source switch.
