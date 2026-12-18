@@ -41,6 +41,31 @@ final class AppState: ObservableObject {
     private var userID: String?
     private var client: JellyfinClient?
 
+    lazy var playbackCoordinator = PlaybackCoordinator(
+        reportStarted: { [weak self] item, source, method, canSeek, sessionID in
+            guard let self else { return }
+            await self.reportPlaybackStarted(
+                for: item, source: source, playMethod: method,
+                canSeek: canSeek, playSessionID: sessionID
+            )
+        },
+        reportProgress: { [weak self] item, source, position, paused, method, audio, subtitle, sessionID in
+            guard let self else { return }
+            await self.reportPlaybackProgress(
+                for: item, source: source, position: position, isPaused: paused,
+                playMethod: method, audioStreamIndex: audio,
+                subtitleStreamIndex: subtitle, playSessionID: sessionID
+            )
+        },
+        reportStopped: { [weak self] item, source, position, failed, sessionID in
+            guard let self else { return }
+            await self.reportPlaybackStopped(
+                for: item, source: source, position: position,
+                failed: failed, playSessionID: sessionID
+            )
+        }
+    )
+
     private static let subtitleAssetMetadataFilename = "downloaded-subtitle.json"
 
     init() {
@@ -246,14 +271,15 @@ final class AppState: ObservableObject {
         for item: JellyfinMediaItem,
         source: JellyfinMediaSource,
         playMethod: String,
-        canSeek: Bool = true
+        canSeek: Bool = true,
+        playSessionID: String? = nil
     ) async {
         guard let client, let accessToken else { return }
         do {
             try await client.reportPlaybackStart(
                 itemID: item.id,
                 mediaSourceID: source.id,
-                playSessionID: playbackPlaySessionID,
+                playSessionID: playSessionID ?? playbackPlaySessionID,
                 playMethod: playMethod,
                 canSeek: canSeek,
                 token: accessToken
@@ -271,7 +297,8 @@ final class AppState: ObservableObject {
         isPaused: Bool,
         playMethod: String,
         audioStreamIndex: Int? = nil,
-        subtitleStreamIndex: Int? = nil
+        subtitleStreamIndex: Int? = nil,
+        playSessionID: String? = nil
     ) async {
         guard let client, let accessToken else { return }
         let ticks = Self.playbackPositionTicks(position)
@@ -279,7 +306,7 @@ final class AppState: ObservableObject {
             try await client.reportPlaybackProgress(
                 itemID: item.id,
                 mediaSourceID: source.id,
-                playSessionID: playbackPlaySessionID,
+                playSessionID: playSessionID ?? playbackPlaySessionID,
                 positionTicks: ticks,
                 isPaused: isPaused,
                 playMethod: playMethod,
@@ -296,7 +323,8 @@ final class AppState: ObservableObject {
         for item: JellyfinMediaItem,
         source: JellyfinMediaSource,
         position: TimeInterval,
-        failed: Bool = false
+        failed: Bool = false,
+        playSessionID: String? = nil
     ) async {
         guard let client, let accessToken else { return }
         let ticks = Self.playbackPositionTicks(position)
@@ -304,7 +332,7 @@ final class AppState: ObservableObject {
             try await client.reportPlaybackStopped(
                 itemID: item.id,
                 mediaSourceID: source.id,
-                playSessionID: playbackPlaySessionID,
+                playSessionID: playSessionID ?? playbackPlaySessionID,
                 positionTicks: ticks,
                 failed: failed,
                 token: accessToken
