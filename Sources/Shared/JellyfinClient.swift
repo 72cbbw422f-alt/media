@@ -279,6 +279,11 @@ struct JellyfinMediaSource: Decodable, Identifiable {
     let runTimeTicks: Int64?
     let mediaStreams: [JellyfinMediaStream]?
     let requiredHTTPHeaders: [String: String]?
+    let protocolName: String?
+    let supportsDirectPlay: Bool?
+    let supportsDirectStream: Bool?
+    let supportsTranscoding: Bool?
+    let transcodingURL: String?
     let aiostreams: AIOStreamsSourceInfo?
 
     enum CodingKeys: String, CodingKey {
@@ -290,6 +295,11 @@ struct JellyfinMediaSource: Decodable, Identifiable {
         case runTimeTicks = "RunTimeTicks"
         case mediaStreams = "MediaStreams"
         case requiredHTTPHeaders = "RequiredHttpHeaders"
+        case protocolName = "Protocol"
+        case supportsDirectPlay = "SupportsDirectPlay"
+        case supportsDirectStream = "SupportsDirectStream"
+        case supportsTranscoding = "SupportsTranscoding"
+        case transcodingURL = "TranscodingUrl"
         case aiostreams
     }
 }
