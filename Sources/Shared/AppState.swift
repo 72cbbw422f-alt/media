@@ -30,6 +30,7 @@ final class AppState: ObservableObject {
     @Published var downloadingSubtitleID: String?
     @Published var downloadedExternalSubtitleURL: URL?
     @Published var downloadedExternalSubtitleName: String?
+    @Published var downloadedSubtitleMediaSourceID: String?
     @Published var subtitleDownloadStatus: String?
     @Published var preferredAppearance = "system"
 
@@ -146,6 +147,12 @@ final class AppState: ObservableObject {
                 playSessionID: playbackPlaySessionID,
                 serverURL: serverURL
             )
+            if downloadedSubtitleMediaSourceID != source.id {
+                downloadedExternalSubtitleURL = nil
+                downloadedExternalSubtitleName = nil
+                downloadedSubtitleMediaSourceID = nil
+                subtitleDownloadStatus = nil
+            }
             playbackError = nil
         } catch {
             resolvedPlaybackSource = nil
@@ -319,6 +326,7 @@ final class AppState: ObservableObject {
 
             downloadedExternalSubtitleURL = destination
             downloadedExternalSubtitleName = proposedName.isEmpty ? safeName : proposedName
+            downloadedSubtitleMediaSourceID = source.mediaSourceID
             subtitleDownloadStatus = "Undertexten är nedladdad och sparad lokalt för den valda versionen."
         } catch {
             subtitleDownloadStatus = error.localizedDescription
@@ -341,6 +349,7 @@ final class AppState: ObservableObject {
         externalSubtitleResults = []
         downloadedExternalSubtitleURL = nil
         downloadedExternalSubtitleName = nil
+        downloadedSubtitleMediaSourceID = nil
         subtitleDownloadStatus = nil
         isAuthenticated = false
         serverName = nil
