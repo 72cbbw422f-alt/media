@@ -342,6 +342,34 @@ final class AppState: ObservableObject {
         }
     }
 
+    func activateDownloadedSubtitle(using engine: PlaybackEngine, for item: JellyfinMediaItem) async {
+        guard let asset = downloadedExternalSubtitleAsset,
+              let source = resolvedPlaybackSource,
+              asset.itemID == item.id,
+              asset.itemID == source.itemID,
+              asset.mediaSourceID == source.mediaSourceID,
+              FileManager.default.fileExists(atPath: asset.fileURL.path) else {
+            subtitleDownloadStatus = "Ingen nedladdad undertext finns för den valda versionen."
+            return
+        }
+
+        do {
+            try await engine.loadExternalSubtitle(asset)
+            subtitleDownloadStatus = "Den externa undertexten har skickats till spelaren."
+        } catch {
+            subtitleDownloadStatus = "Spelaren kunde inte aktivera undertexten: \\(error.localizedDescription)"
+        }
+    }
+
+    func deactivateExternalSubtitle(using engine: PlaybackEngine) async {
+        do {
+            try await engine.disableExternalSubtitles()
+            subtitleDownloadStatus = "Extern undertext är avstängd."
+        } catch {
+            subtitleDownloadStatus = "Spelaren kunde inte stänga av undertexten: \\(error.localizedDescription)"
+        }
+    }
+
     func signOut() {
         KeychainStore.delete(account: "jellyfin-access-token")
         KeychainStore.delete(account: "jellyfin-server-url")
