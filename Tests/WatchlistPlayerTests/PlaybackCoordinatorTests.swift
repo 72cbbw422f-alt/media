@@ -53,6 +53,55 @@ final class PlaybackCoordinatorTests: XCTestCase {
         XCTAssertEqual(log.values.filter { $0 == "stopped:0.0" }.count, 1)
     }
 
+
+    func testSeekClampsToKnownDurationAndReportsClampedPosition() async throws {
+        let log = EventLog()
+        let coordinator = makeCoordinator(log: log)
+        let engine = FakePlaybackEngine()
+        let (item, source, resolved) = try makeFixture()
+
+        await coordinator.start(item: item, source: source, resolvedSource: resolved, using: engine)
+        await coordinator.seek(to: 500)
+
+        XCTAssertEqual(engine.currentSnapshot.position, 120)
+        XCTAssertEqual(coordinator.snapshot.position, 120)
+        XCTAssertEqual(log.values.last, "progress:120.0")
+        await coordinator.stop()
+    }
+
+    func testSeekRejectsNegativeAndNonFinitePositions() async throws {
+        let log = EventLog()
+        let coordinator = makeCoordinator(log: log)
+        let engine = FakePlaybackEngine()
+        let (item, source, resolved) = try makeFixture()
+
+        await coordinator.start(item: item, source: source, resolvedSource: resolved, using: engine)
+        await coordinator.seek(to: -1)
+        XCTAssertEqual(engine.currentSnapshot.position, 0)
+        XCTAssertEqual(coordinator.lastError, "Sökpositionen är ogiltig.")
+
+        await coordinator.seek(to: .infinity)
+        XCTAssertEqual(engine.currentSnapshot.position, 0)
+        XCTAssertEqual(coordinator.lastError, "Sökpositionen är ogiltig.")
+        await coordinator.stop()
+    }
+
+    func testTrackSelectionUpdatesSnapshotAndReportsProgress() async throws {
+        let log = EventLog()
+        let coordinator = makeCoordinator(log: log)
+        let engine = FakePlaybackEngine()
+        let (item, source, resolved) = try makeFixture()
+
+        await coordinator.start(item: item, source: source, resolvedSource: resolved, using: engine)
+        await coordinator.selectAudioTrack(index: 2)
+        await coordinator.selectSubtitleTrack(index: 4)
+
+        XCTAssertEqual(coordinator.snapshot.selectedAudioStreamIndex, 2)
+        XCTAssertEqual(coordinator.snapshot.selectedSubtitleStreamIndex, 4)
+        XCTAssertEqual(log.values.filter { $0 == "progress:0.0" }.count, 2)
+        await coordinator.stop()
+    }
+
     private func makeCoordinator(log: EventLog) -> PlaybackCoordinator {
         PlaybackCoordinator(
             reportStarted: { _, _, _, _, _ in log.values.append("started") },
