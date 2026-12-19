@@ -130,9 +130,17 @@ final class PlaybackCoordinator: ObservableObject {
 
     func seek(to position: TimeInterval) async {
         guard isActive, let engine else { return }
+        guard position.isFinite, position >= 0 else {
+            lastError = "Sökpositionen är ogiltig."
+            return
+        }
         let commandSessionID = sessionID
+        let currentDuration = engine.snapshot.duration
+        let targetPosition = currentDuration.isFinite && currentDuration > 0
+            ? min(position, currentDuration)
+            : position
         do {
-            try await engine.seek(to: position)
+            try await engine.seek(to: targetPosition)
             // A replacement session may have started while seek suspended.
             // Never publish or report the old engine's result into that session.
             guard isActive, sessionID == commandSessionID, self.engine === engine else { return }
