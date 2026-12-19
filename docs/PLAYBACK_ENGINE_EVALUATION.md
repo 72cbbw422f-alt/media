@@ -66,7 +66,7 @@ The Swift API is attractive, especially the SwiftUI rendering surface and modern
 
 The source resolver already preserves `RequiredHttpHeaders` as a dictionary. That is necessary, but it does not mean the selected playback engine can apply them.
 
-The resolved source now also carries a canonical `PlaybackHTTPOrigin` (lowercased scheme/host and normalized default port) for those headers. The raw header dictionary is private inside `ResolvedPlaybackSource`; the engine can obtain headers only through `headers(for:)`, which returns an empty dictionary for a different origin. The engine must call this method for each request and attach only the returned headers. A redirect to a different origin must not inherit the headers automatically; any cross-origin forwarding needs an explicit, separately verified policy. This is a security boundary in the source model, not proof that the eventual engine enforces it correctly.
+The resolved source now also carries a canonical `PlaybackHTTPOrigin` (lowercased scheme/host and normalized default port) for those headers. The raw header dictionary is private inside `ResolvedPlaybackSource`; the engine can obtain headers only through `headers(for:)`, which returns an empty dictionary for a different origin. The engine must call this method for each request and attach only the returned headers. A redirect to a different origin must not inherit the headers automatically; any cross-origin forwarding needs an explicit, separately verified policy. `permitsRequiredHeaders(for:)` exposes the same decision without exposing secret values, so redirect-policy tests can assert allow/deny behavior without copying credentials into test output. This is a security boundary in the source model, not proof that the eventual engine enforces it correctly.
 
 The official VLCKit API exposes per-media options (`addOption:` / `addOptions:`) and a cookie jar (`storeCookie:forHost:path:`). Its documentation explicitly says option availability and semantics vary by VLC version/build. The public API documentation and current source inspected so far do **not** establish a supported, general-purpose API for attaching an arbitrary dictionary of HTTP request headers to every request made by a media input.
 
@@ -113,7 +113,7 @@ Use a disposable test endpoint and non-production credentials. Verify, with serv
 4. HLS media segments, encryption keys where applicable, and subtitle resources.
 5. DASH manifests and segment requests.
 
-Test header names case-insensitively, duplicate/invalid header rejection, redirect origin changes, cookie scope, and ensure secret values never appear in app logs, crash reports, analytics or UI diagnostics. A missing required header must produce a clear playback error; silently retrying without it is forbidden.
+Test header names case-insensitively, duplicate/invalid header rejection, redirect origin changes, cookie scope, and ensure secret values never appear in app logs, crash reports, analytics or UI diagnostics. Also assert that the original HTTPS origin accepts headers, the same origin with an explicit default port is treated equivalently, a different port is rejected, a hostname change is rejected, and an HTTPS-to-HTTP downgrade is rejected. A missing required header must produce a clear playback error; silently retrying without it is forbidden.
 
 #### Fallback architecture if libVLC cannot satisfy the gate
 
