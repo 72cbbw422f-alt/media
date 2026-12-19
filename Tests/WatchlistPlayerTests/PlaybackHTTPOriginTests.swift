@@ -53,3 +53,128 @@ final class PlaybackHTTPOriginTests: XCTestCase {
         XCTAssertNil(PlaybackHTTPOrigin(url: URL(string: "https://media.example:65536/video.m3u8")!))
     }
 }
+
+
+final class PlaybackSourceResolverTests: XCTestCase {
+    func testTrimsWhitespaceAroundSourceAddress() throws {
+        let resolved = try PlaybackSourceResolver.resolve(
+            itemID: "item-1",
+            source: makeSource(path: "  /Videos/item-1/stream.m3u8  "),
+            playSessionID: "session-1",
+            serverURL: "https://media.example"
+        )
+
+        XCTAssertEqual(resolved.url.absoluteString, "https://media.example/Videos/item-1/stream.m3u8")
+    }
+
+    func testRequiredHeadersAreAvailableOnlyToOriginalOrigin() throws {
+        let resolved = try PlaybackSourceResolver.resolve(
+            itemID: "item-1",
+            source: makeSource(
+                path: "https://media.example/video.m3u8",
+                headers: ["X-Stream-Token": "test-token"]
+            ),
+            playSessionID: nil,
+            serverURL: "https://media.example"
+        )
+
+        XCTAssertEqual(
+            resolved.headers(for: URL(string: "https://media.example/segment.ts")!),
+            ["X-Stream-Token": "test-token"]
+        )
+        XCTAssertTrue(resolved.headers(for: URL(string: "https://media.example:443/segment.ts")!).isEmpty == false)
+        XCTAssertTrue(resolved.headers(for: URL(string: "https://cdn.example/segment.ts")!).isEmpty)
+        XCTAssertTrue(resolved.headers(for: URL(string: "http://media.example/segment.ts")!).isEmpty)
+    }
+
+    func testRejectsTransportManagedHeader() {
+        let source = makeSource(path: "/video.m3u8", headers: ["Host": "attacker.example"])
+
+        XCTAssertThrowsError(
+            try PlaybackSourceResolver.resolve(
+                itemID: "item-1",
+                source: source,
+                playSessionID: nil,
+                serverURL: "https://media.example"
+            )
+        )
+    }
+
+    func testRejectsHeaderValueContainingLineBreak() {
+        let source = makeSource(path: "/video.m3u8", headers: ["X-Stream-Token": "safe\r\nX-Injected: yes"])
+
+        XCTAssertThrowsError(
+            try PlaybackSourceResolver.resolve(
+                itemID: "item-1",
+                source: source,
+                playSessionID: nil,
+                serverURL: "https://media.example"
+            )
+        )
+    }
+
+    func testRejectsDuplicateHeaderNamesIgnoringCase() {
+        let source = makeSource(
+            path: "/video.m3u8",
+            headers: ["X-Stream-Token": "one", "x-stream-token": "two"]
+        )
+
+        XCTAssertThrowsError(
+            try PlaybackSourceResolver.resolve(
+                itemID: "item-1",
+                source: source,
+                playSessionID: nil,
+                serverURL: "https://media.example"
+            )
+        )
+    }
+
+    func testRejectsInvalidServerURL() {
+        let source = makeSource(path: "/video.m3u8")
+
+        XCTAssertThrowsError(
+            try PlaybackSourceResolver.resolve(
+                itemID: "item-1",
+                source: source,
+                playSessionID: nil,
+                serverURL: "file:///media"
+            )
+        )
+    }
+
+    func testRejectsMissingSourceAddress() {
+        let source = makeSource(path: nil)
+
+        XCTAssertThrowsError(
+            try PlaybackSourceResolver.resolve(
+                itemID: "item-1",
+                source: source,
+                playSessionID: nil,
+                serverURL: "https://media.example"
+            )
+        )
+    }
+
+    private func makeSource(
+        path: String?,
+        headers: [String: String]? = nil
+    ) -> JellyfinMediaSource {
+        JellyfinMediaSource(
+            id: "source-1",
+            name: nil,
+            path: path,
+            container: "m3u8",
+            size: nil,
+            runTimeTicks: nil,
+            mediaStreams: nil,
+            requiredHTTPHeaders: headers,
+            protocolName: "hls",
+            supportsDirectPlay: true,
+            supportsDirectStream: true,
+            supportsTranscoding: false,
+            transcodingURL: nil,
+            transcodingContainer: nil,
+            aiostreams: nil
+        )
+    }
+}
