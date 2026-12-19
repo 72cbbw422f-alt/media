@@ -82,7 +82,10 @@ final class PlaybackSourceResolverTests: XCTestCase {
             resolved.headers(for: URL(string: "https://media.example/segment.ts")!),
             ["X-Stream-Token": "test-token"]
         )
-        XCTAssertTrue(resolved.headers(for: URL(string: "https://media.example:443/segment.ts")!).isEmpty == false)
+        XCTAssertEqual(
+            resolved.headers(for: URL(string: "https://media.example:443/segment.ts")!),
+            ["X-Stream-Token": "test-token"]
+        )
         XCTAssertTrue(resolved.headers(for: URL(string: "https://cdn.example/segment.ts")!).isEmpty)
         XCTAssertTrue(resolved.headers(for: URL(string: "http://media.example/segment.ts")!).isEmpty)
     }
@@ -143,11 +146,10 @@ final class PlaybackSourceResolverTests: XCTestCase {
     }
 
     func testUsesTranscodingURLOnlyWhenDirectPlayIsUnavailable() throws {
-        var source = makeSource(path: "/original/video.mkv")
-        source = JellyfinMediaSource(
-            id: source.id,
-            name: source.name,
-            path: source.path,
+        let source = JellyfinMediaSource(
+            id: "source-1",
+            name: nil,
+            path: "/original/video.mkv",
             container: "mkv",
             size: nil,
             runTimeTicks: nil,
