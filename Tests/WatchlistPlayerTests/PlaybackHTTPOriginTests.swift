@@ -142,6 +142,69 @@ final class PlaybackSourceResolverTests: XCTestCase {
         )
     }
 
+    func testUsesTranscodingURLOnlyWhenDirectPlayIsUnavailable() throws {
+        var source = makeSource(path: "/original/video.mkv")
+        source = JellyfinMediaSource(
+            id: source.id,
+            name: source.name,
+            path: source.path,
+            container: "mkv",
+            size: nil,
+            runTimeTicks: nil,
+            mediaStreams: nil,
+            requiredHTTPHeaders: nil,
+            protocolName: "http",
+            supportsDirectPlay: false,
+            supportsDirectStream: true,
+            supportsTranscoding: true,
+            transcodingURL: "https://transcode.example/session/master.m3u8",
+            transcodingContainer: "m3u8",
+            aiostreams: nil
+        )
+
+        let resolved = try PlaybackSourceResolver.resolve(
+            itemID: "item-1",
+            source: source,
+            playSessionID: nil,
+            serverURL: "https://media.example"
+        )
+
+        XCTAssertTrue(resolved.usesTranscodingURL)
+        XCTAssertEqual(resolved.url.absoluteString, "https://transcode.example/session/master.m3u8")
+        XCTAssertEqual(resolved.container, "m3u8")
+    }
+
+    func testDirectPlayKeepsOriginalSourcePathWhenTranscodingURLExists() throws {
+        let source = JellyfinMediaSource(
+            id: "source-1",
+            name: nil,
+            path: "/original/video.mkv",
+            container: "mkv",
+            size: nil,
+            runTimeTicks: nil,
+            mediaStreams: nil,
+            requiredHTTPHeaders: nil,
+            protocolName: "file",
+            supportsDirectPlay: true,
+            supportsDirectStream: true,
+            supportsTranscoding: true,
+            transcodingURL: "https://transcode.example/session/master.m3u8",
+            transcodingContainer: "m3u8",
+            aiostreams: nil
+        )
+
+        let resolved = try PlaybackSourceResolver.resolve(
+            itemID: "item-1",
+            source: source,
+            playSessionID: nil,
+            serverURL: "https://media.example"
+        )
+
+        XCTAssertFalse(resolved.usesTranscodingURL)
+        XCTAssertEqual(resolved.url.absoluteString, "https://media.example/original/video.mkv")
+        XCTAssertEqual(resolved.container, "mkv")
+    }
+
     func testRejectsMissingSourceAddress() {
         let source = makeSource(path: nil)
 
