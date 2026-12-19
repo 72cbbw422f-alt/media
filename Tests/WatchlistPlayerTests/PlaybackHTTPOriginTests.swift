@@ -207,6 +207,63 @@ final class PlaybackSourceResolverTests: XCTestCase {
         XCTAssertEqual(resolved.container, "mkv")
     }
 
+    func testRejectsServerURLContainingCredentials() {
+        let source = makeSource(path: "/video.m3u8")
+
+        XCTAssertThrowsError(
+            try PlaybackSourceResolver.resolve(
+                itemID: "item-1",
+                source: source,
+                playSessionID: nil,
+                serverURL: "https://user:password@media.example"
+            )
+        )
+    }
+
+    func testRejectsServerURLContainingFragment() {
+        let source = makeSource(path: "/video.m3u8")
+
+        XCTAssertThrowsError(
+            try PlaybackSourceResolver.resolve(
+                itemID: "item-1",
+                source: source,
+                playSessionID: nil,
+                serverURL: "https://media.example/#fragment"
+            )
+        )
+    }
+
+    func testBlankTranscodingURLFallsBackToOriginalSourcePath() throws {
+        let source = JellyfinMediaSource(
+            id: "source-1",
+            name: nil,
+            path: "/original/video.mkv",
+            container: "mkv",
+            size: nil,
+            runTimeTicks: nil,
+            mediaStreams: nil,
+            requiredHTTPHeaders: nil,
+            protocolName: "http",
+            supportsDirectPlay: false,
+            supportsDirectStream: true,
+            supportsTranscoding: true,
+            transcodingURL: "  ",
+            transcodingContainer: "m3u8",
+            aiostreams: nil
+        )
+
+        let resolved = try PlaybackSourceResolver.resolve(
+            itemID: "item-1",
+            source: source,
+            playSessionID: nil,
+            serverURL: "https://media.example"
+        )
+
+        XCTAssertFalse(resolved.usesTranscodingURL)
+        XCTAssertEqual(resolved.url.absoluteString, "https://media.example/original/video.mkv")
+        XCTAssertEqual(resolved.container, "mkv")
+    }
+
     func testRejectsMissingSourceAddress() {
         let source = makeSource(path: nil)
 
