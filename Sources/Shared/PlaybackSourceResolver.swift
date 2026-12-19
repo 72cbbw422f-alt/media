@@ -20,8 +20,6 @@ enum PlaybackSourceResolutionError: LocalizedError {
     }
 }
 
-/// A player-engine-neutral description of one exact Jellyfin/AIOStreams source.
-/// Keep source identity and required headers intact when handing this to an engine.
 /// Canonical origin to which source-required headers may be attached.
 /// Redirects to another origin must not inherit these headers automatically.
 struct PlaybackHTTPOrigin: Equatable {
@@ -47,6 +45,8 @@ struct PlaybackHTTPOrigin: Equatable {
     }
 }
 
+/// A player-engine-neutral description of one exact Jellyfin/AIOStreams source.
+/// Keep source identity and required headers intact when handing this to an engine.
 struct ResolvedPlaybackSource {
     let itemID: String
     let mediaSourceID: String
@@ -101,6 +101,9 @@ enum PlaybackSourceResolver {
         }
 
         let headers = try validatedHTTPHeaders(source.requiredHTTPHeaders ?? [:])
+        guard let headerOrigin = PlaybackHTTPOrigin(url: resolved) else {
+            throw PlaybackSourceResolutionError.unsupportedAddress
+        }
 
         return ResolvedPlaybackSource(
             itemID: itemID,
@@ -108,7 +111,7 @@ enum PlaybackSourceResolver {
             playSessionID: playSessionID,
             url: resolved,
             httpHeaders: headers,
-            httpHeaderOrigin: PlaybackHTTPOrigin(url: resolved)!,
+            httpHeaderOrigin: headerOrigin,
             protocolName: source.protocolName,
             container: useTranscodingURL ? source.transcodingContainer ?? source.container : source.container,
             usesTranscodingURL: useTranscodingURL,
