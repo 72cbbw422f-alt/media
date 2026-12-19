@@ -69,6 +69,34 @@ struct ResolvedPlaybackSource {
     let supportsDirectStream: Bool
     let supportsTranscoding: Bool
 
+    init(
+        itemID: String,
+        mediaSourceID: String,
+        playSessionID: String?,
+        url: URL,
+        requiredHTTPHeaders: [String: String],
+        httpHeaderOrigin: PlaybackHTTPOrigin,
+        protocolName: String?,
+        container: String?,
+        usesTranscodingURL: Bool,
+        supportsDirectPlay: Bool,
+        supportsDirectStream: Bool,
+        supportsTranscoding: Bool
+    ) {
+        self.itemID = itemID
+        self.mediaSourceID = mediaSourceID
+        self.playSessionID = playSessionID
+        self.url = url
+        self.requiredHTTPHeaders = requiredHTTPHeaders
+        self.httpHeaderOrigin = httpHeaderOrigin
+        self.protocolName = protocolName
+        self.container = container
+        self.usesTranscodingURL = usesTranscodingURL
+        self.supportsDirectPlay = supportsDirectPlay
+        self.supportsDirectStream = supportsDirectStream
+        self.supportsTranscoding = supportsTranscoding
+    }
+
     /// Returns source-required headers only for the exact original origin.
     /// Call this for every request, including redirects and HLS/DASH child resources.
     func headers(for requestURL: URL) -> [String: String] {
