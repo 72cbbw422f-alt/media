@@ -101,25 +101,34 @@ final class PlaybackCoordinator: ObservableObject {
 
     func pause() {
         guard isActive, let engine else { return }
+        let commandSessionID = sessionID
         engine.pause()
+        guard isActive, sessionID == commandSessionID else { return }
         snapshot = engine.snapshot
-        Task { await reportCurrentSnapshot() }
+        Task { await reportCurrentSnapshot(for: commandSessionID) }
     }
 
     func resume() {
         guard isActive, let engine else { return }
+        let commandSessionID = sessionID
         engine.play()
+        guard isActive, sessionID == commandSessionID else { return }
         snapshot = engine.snapshot
-        Task { await reportCurrentSnapshot() }
+        Task { await reportCurrentSnapshot(for: commandSessionID) }
     }
 
     func seek(to position: TimeInterval) async {
         guard isActive, let engine else { return }
+        let commandSessionID = sessionID
         do {
             try await engine.seek(to: position)
+            // A replacement session may have started while seek suspended.
+            // Never publish or report the old engine's result into that session.
+            guard isActive, sessionID == commandSessionID, self.engine === engine else { return }
             snapshot = engine.snapshot
-            await reportCurrentSnapshot()
+            await reportCurrentSnapshot(for: commandSessionID)
         } catch {
+            guard isActive, sessionID == commandSessionID else { return }
             lastError = error.localizedDescription
         }
     }
@@ -235,9 +244,10 @@ final class PlaybackCoordinator: ObservableObject {
         }
     }
 
-    private func reportCurrentSnapshot() async {
+    private func reportCurrentSnapshot(for expectedSessionID: UUID? = nil) async {
         guard let item = currentItem, let source = currentSource, let engine else { return }
         let reportSessionID = sessionID
+        if let expectedSessionID, expectedSessionID != reportSessionID { return }
         snapshot = engine.snapshot
         let reportSnapshot = snapshot
         let playMethod = currentPlayMethod
