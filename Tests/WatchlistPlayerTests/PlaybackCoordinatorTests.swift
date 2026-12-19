@@ -4,8 +4,8 @@ import XCTest
 @MainActor
 final class PlaybackCoordinatorTests: XCTestCase {
     func testStartReportsPlaybackAndStopReportsFinalPositionInOrder() async throws {
-        var events: [String] = []
-        let coordinator = makeCoordinator(events: &events)
+        let log = EventLog()
+        let coordinator = makeCoordinator(log: log)
         let engine = FakePlaybackEngine()
         let (item, source, resolved) = try makeFixture()
 
@@ -13,19 +13,19 @@ final class PlaybackCoordinatorTests: XCTestCase {
 
         XCTAssertTrue(coordinator.isActive)
         XCTAssertEqual(coordinator.snapshot.status, .playing)
-        XCTAssertEqual(events, ["started"])
+        XCTAssertEqual(log.values, ["started"])
 
         engine.currentSnapshot.position = 42
         await coordinator.stop()
 
         XCTAssertFalse(coordinator.isActive)
-        XCTAssertEqual(events, ["started", "progress:42.0", "stopped:42.0"])
+        XCTAssertEqual(log.values, ["started", "progress:42.0", "stopped:42.0"])
         XCTAssertEqual(engine.stopCallCount, 1)
     }
 
     func testPrepareFailureStopsEngineAndReportsFailedStop() async throws {
-        var events: [String] = []
-        let coordinator = makeCoordinator(events: &events)
+        let log = EventLog()
+        let coordinator = makeCoordinator(log: log)
         let engine = FakePlaybackEngine()
         engine.prepareError = PlaybackEngineError.engineFailed("prepare failed")
         let (item, source, resolved) = try makeFixture()
@@ -34,13 +34,13 @@ final class PlaybackCoordinatorTests: XCTestCase {
 
         XCTAssertFalse(coordinator.isActive)
         XCTAssertEqual(engine.stopCallCount, 1)
-        XCTAssertEqual(events, ["stopped:0.0:failed"])
+        XCTAssertEqual(log.values, ["stopped:0.0:failed"])
         XCTAssertNotNil(coordinator.lastError)
     }
 
     func testRepeatedStopDoesNotStopOrReportTheSameSessionTwice() async throws {
-        var events: [String] = []
-        let coordinator = makeCoordinator(events: &events)
+        let log = EventLog()
+        let coordinator = makeCoordinator(log: log)
         let engine = FakePlaybackEngine()
         let (item, source, resolved) = try makeFixture()
 
@@ -49,16 +49,12 @@ final class PlaybackCoordinatorTests: XCTestCase {
         await coordinator.stop()
 
         XCTAssertEqual(engine.stopCallCount, 1)
-        XCTAssertEqual(events.filter { $0 == "started" }.count, 1)
-        XCTAssertEqual(events.filter { $0 == "stopped:0.0" }.count, 1)
+        XCTAssertEqual(log.values.filter { $0 == "started" }.count, 1)
+        XCTAssertEqual(log.values.filter { $0 == "stopped:0.0" }.count, 1)
     }
 
-    private func makeCoordinator(events: inout [String]) -> PlaybackCoordinator {
-        // The callbacks are synchronous on the main actor apart from their
-        // async contract, so capture the test-owned event log by reference.
-        let log = EventLog()
-        events = log.values
-        return PlaybackCoordinator(
+    private func makeCoordinator(log: EventLog) -> PlaybackCoordinator {
+        PlaybackCoordinator(
             reportStarted: { _, _, _, _, _ in log.values.append("started") },
             reportProgress: { _, _, position, _, _, _, _, _ in
                 log.values.append("progress:\(position)")
