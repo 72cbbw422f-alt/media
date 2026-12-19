@@ -53,7 +53,7 @@ struct ResolvedPlaybackSource {
     let mediaSourceID: String
     let playSessionID: String?
     let url: URL
-    let httpHeaders: [String: String]
+    private let requiredHTTPHeaders: [String: String]
     /// Required headers are scoped to this origin; never forward them blindly across redirects.
     let httpHeaderOrigin: PlaybackHTTPOrigin
     let protocolName: String?
@@ -66,7 +66,7 @@ struct ResolvedPlaybackSource {
     /// Returns source-required headers only for the exact original origin.
     /// Call this for every request, including redirects and HLS/DASH child resources.
     func headers(for requestURL: URL) -> [String: String] {
-        httpHeaderOrigin.matches(requestURL) ? httpHeaders : [:]
+        httpHeaderOrigin.matches(requestURL) ? requiredHTTPHeaders : [:]
     }
 }
 
@@ -117,7 +117,7 @@ enum PlaybackSourceResolver {
             mediaSourceID: source.id,
             playSessionID: playSessionID,
             url: resolved,
-            httpHeaders: headers,
+            requiredHTTPHeaders: headers,
             httpHeaderOrigin: headerOrigin,
             protocolName: source.protocolName,
             container: useTranscodingURL ? source.transcodingContainer ?? source.container : source.container,
