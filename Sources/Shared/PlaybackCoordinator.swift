@@ -152,6 +152,34 @@ final class PlaybackCoordinator: ObservableObject {
         }
     }
 
+    func selectAudioTrack(index: Int?) async {
+        guard isActive, let engine else { return }
+        let commandSessionID = sessionID
+        do {
+            try await engine.selectAudioTrack(index: index)
+            guard isActive, sessionID == commandSessionID, self.engine === engine else { return }
+            snapshot = engine.snapshot
+            await reportCurrentSnapshot(for: commandSessionID)
+        } catch {
+            guard isActive, sessionID == commandSessionID else { return }
+            lastError = error.localizedDescription
+        }
+    }
+
+    func selectSubtitleTrack(index: Int?) async {
+        guard isActive, let engine else { return }
+        let commandSessionID = sessionID
+        do {
+            try await engine.selectSubtitleTrack(index: index)
+            guard isActive, sessionID == commandSessionID, self.engine === engine else { return }
+            snapshot = engine.snapshot
+            await reportCurrentSnapshot(for: commandSessionID)
+        } catch {
+            guard isActive, sessionID == commandSessionID else { return }
+            lastError = error.localizedDescription
+        }
+    }
+
     /// Reconcile the engine's current state when the app returns to the foreground.
     /// Background transitions deliberately do not pause or stop playback: the
     /// concrete engine and platform audio-session policy own that behavior.
