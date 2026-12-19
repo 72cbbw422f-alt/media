@@ -48,7 +48,7 @@ jobs:
           xcodebuild test \
             -project WatchlistPlayer.xcodeproj \
             -scheme WatchlistPlayer-iOSTests \
-            -destination 'platform=iOS Simulator,id=\${{ steps.simulator.outputs.id }}' \
+            -destination 'platform=iOS Simulator,id=${{ steps.simulator.outputs.id }}' \
             -resultBundlePath TestResults.xcresult
 
       - name: Upload XCTest results
