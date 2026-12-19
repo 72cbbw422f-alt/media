@@ -420,19 +420,19 @@ final class AppState: ObservableObject {
         defer { isSearchingExternalSubtitles = false }
 
         let apiKey = Bundle.main.object(forInfoDictionaryKey: "OpenSubtitlesAPIKey") as? String ?? ""
+        let mediaType = item.type == "Episode" ? "episode" : "movie"
+        let query = SubtitleSearchQuery(
+            title: item.name,
+            year: item.productionYear,
+            language: language,
+            mediaType: mediaType,
+            imdbID: item.providerIDs?["Imdb"],
+            tmdbID: item.providerIDs?["Tmdb"],
+            seasonNumber: mediaType == "episode" ? item.parentIndexNumber : nil,
+            episodeNumber: mediaType == "episode" ? item.indexNumber : nil
+        )
         do {
             let provider = try OpenSubtitlesClient(apiKey: apiKey)
-            let mediaType = item.type == "Episode" ? "episode" : "movie"
-            let query = SubtitleSearchQuery(
-                title: item.name,
-                year: item.productionYear,
-                language: language,
-                mediaType: mediaType,
-                imdbID: item.providerIDs?["Imdb"],
-                tmdbID: item.providerIDs?["Tmdb"],
-                seasonNumber: mediaType == "episode" ? item.parentIndexNumber : nil,
-                episodeNumber: mediaType == "episode" ? item.indexNumber : nil
-            )
             externalSubtitleResults = try await provider.search(query)
             if externalSubtitleResults.isEmpty {
                 subtitleSearchError = "Inga undertexter hittades på det valda språket."
