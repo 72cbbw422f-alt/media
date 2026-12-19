@@ -30,7 +30,8 @@ struct PlaybackHTTPOrigin: Equatable {
     init?(url: URL) {
         guard let scheme = url.scheme?.lowercased(),
               ["http", "https"].contains(scheme),
-              let host = url.host?.lowercased() else { return nil }
+              let host = url.host?.lowercased(),
+              Self.hasValidPort(url.port) else { return nil }
         self.scheme = scheme
         self.host = host
         let effectivePort = url.port ?? (scheme == "https" ? 443 : 80)
@@ -43,6 +44,11 @@ struct PlaybackHTTPOrigin: Equatable {
     func matches(_ url: URL) -> Bool {
         guard let other = PlaybackHTTPOrigin(url: url) else { return false }
         return self == other
+    }
+
+    private static func hasValidPort(_ port: Int?) -> Bool {
+        guard let port else { return true }
+        return (1...65_535).contains(port)
     }
 }
 
@@ -88,6 +94,7 @@ enum PlaybackSourceResolver {
               let scheme = server.scheme?.lowercased(),
               ["http", "https"].contains(scheme),
               server.host != nil,
+              server.port.map({ (1...65_535).contains($0) }) ?? true,
               server.user == nil,
               server.password == nil,
               server.fragment == nil else {
@@ -100,14 +107,19 @@ enum PlaybackSourceResolver {
             && source.transcodingURL?.isEmpty == false
         let rawAddress = useTranscodingURL ? source.transcodingURL : source.path
 
-        guard let rawAddress, !rawAddress.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+        guard let rawAddress else {
+            throw PlaybackSourceResolutionError.missingStreamAddress
+        }
+        let trimmedAddress = rawAddress.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmedAddress.isEmpty else {
             throw PlaybackSourceResolutionError.missingStreamAddress
         }
 
-        guard let resolved = URL(string: rawAddress, relativeTo: server)?.absoluteURL,
+        guard let resolved = URL(string: trimmedAddress, relativeTo: server)?.absoluteURL,
               let resolvedScheme = resolved.scheme?.lowercased(),
               ["http", "https"].contains(resolvedScheme),
               resolved.host != nil,
+              resolved.port.map({ (1...65_535).contains($0) }) ?? true,
               resolved.user == nil,
               resolved.password == nil,
               resolved.fragment == nil else {
