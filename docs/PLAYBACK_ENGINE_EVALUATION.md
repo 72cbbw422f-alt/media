@@ -66,6 +66,8 @@ The Swift API is attractive, especially the SwiftUI rendering surface and modern
 
 The source resolver already preserves `RequiredHttpHeaders` as a dictionary. That is necessary, but it does not mean the selected playback engine can apply them.
 
+The resolved source now also carries a canonical `PlaybackHTTPOrigin` (lowercased scheme/host and normalized default port) for those headers. The engine must attach them only to requests matching that origin. A redirect to a different origin must not inherit the headers automatically; any cross-origin forwarding needs an explicit, separately verified policy. This is a security boundary in the source model, not proof that the eventual engine enforces it correctly.
+
 The official VLCKit API exposes per-media options (`addOption:` / `addOptions:`) and a cookie jar (`storeCookie:forHost:path:`). Its documentation explicitly says option availability and semantics vary by VLC version/build. The public API documentation and current source inspected so far do **not** establish a supported, general-purpose API for attaching an arbitrary dictionary of HTTP request headers to every request made by a media input.
 
 Useful official references:
