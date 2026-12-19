@@ -68,6 +68,13 @@ struct ResolvedPlaybackSource {
     func headers(for requestURL: URL) -> [String: String] {
         httpHeaderOrigin.matches(requestURL) ? requiredHTTPHeaders : [:]
     }
+
+    /// Checks whether a request URL may receive the source's required headers.
+    /// Exposed separately so redirect/manifest handling can be tested without
+    /// inspecting or copying any secret header values.
+    func permitsRequiredHeaders(for requestURL: URL) -> Bool {
+        httpHeaderOrigin.matches(requestURL)
+    }
 }
 
 enum PlaybackSourceResolver {
