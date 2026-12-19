@@ -103,6 +103,38 @@ final class PlaybackCoordinatorTests: XCTestCase {
     }
 
 
+    func testLatePrepareFromPreviousSessionCannotReplaceNewSession() async throws {
+        let log = EventLog()
+        let coordinator = makeCoordinator(log: log)
+        let oldEngine = FakePlaybackEngine()
+        oldEngine.suspendPrepare = true
+        let newEngine = FakePlaybackEngine()
+        let (item, source, resolved) = try makeFixture()
+
+        let prepareStarted = expectation(description: "Old engine prepare started")
+        oldEngine.onPrepareStarted = { prepareStarted.fulfill() }
+        let oldStartTask = Task {
+            await coordinator.start(item: item, source: source, resolvedSource: resolved, using: oldEngine)
+        }
+        await fulfillment(of: [prepareStarted], timeout: 3)
+
+        await coordinator.start(item: item, source: source, resolvedSource: resolved, using: newEngine)
+        XCTAssertTrue(coordinator.isActive)
+        XCTAssertEqual(coordinator.snapshot.status, .playing)
+        XCTAssertEqual(oldEngine.stopCallCount, 1)
+        XCTAssertEqual(newEngine.stopCallCount, 0)
+        XCTAssertEqual(log.values.filter { $0 == "started" }.count, 1)
+
+        oldEngine.releasePendingPrepare()
+        await oldStartTask.value
+
+        XCTAssertTrue(coordinator.isActive)
+        XCTAssertEqual(coordinator.snapshot.status, .playing)
+        XCTAssertEqual(newEngine.stopCallCount, 0)
+        XCTAssertEqual(log.values.filter { $0 == "started" }.count, 1)
+        await coordinator.stop()
+    }
+
     func testLateSeekFromPreviousSessionCannotMutateReplacementSession() async throws {
         let log = EventLog()
         let coordinator = makeCoordinator(log: log)
@@ -195,10 +227,19 @@ private final class FakePlaybackEngine: PlaybackEngine {
     private(set) var stopCallCount = 0
     var suspendSeek = false
     var onSeekStarted: (() -> Void)?
+    var suspendPrepare = false
+    var onPrepareStarted: (() -> Void)?
     private var pendingSeek: CheckedContinuation<Void, Never>?
+    private var pendingPrepare: CheckedContinuation<Void, Never>?
 
     func prepare(_ source: ResolvedPlaybackSource) async throws {
         if let prepareError { throw prepareError }
+        if suspendPrepare {
+            await withCheckedContinuation { continuation in
+                pendingPrepare = continuation
+                onPrepareStarted?()
+            }
+        }
         currentSnapshot = PlaybackEngineSnapshot(
             status: .ready,
             position: 0,
@@ -228,6 +269,11 @@ private final class FakePlaybackEngine: PlaybackEngine {
     func releasePendingSeek() {
         pendingSeek?.resume()
         pendingSeek = nil
+    }
+
+    func releasePendingPrepare() {
+        pendingPrepare?.resume()
+        pendingPrepare = nil
     }
 
     func selectAudioTrack(index: Int?) async throws {
