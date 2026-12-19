@@ -88,13 +88,24 @@ final class PlaybackCoordinator: ObservableObject {
         } catch {
             guard sessionID == newSessionID else { return }
             lastError = error.localizedDescription
-            snapshot = PlaybackEngineSnapshot(status: .failed(error.localizedDescription))
+            // Preserve the engine's last known position before publishing the
+            // failure state; replacing the snapshot first would reset position
+            // to zero and send an inaccurate failed-stop report to Jellyfin.
+            let failedSnapshot = engine.snapshot
+            snapshot = PlaybackEngineSnapshot(
+                status: .failed(error.localizedDescription),
+                position: failedSnapshot.position,
+                duration: failedSnapshot.duration,
+                isSeekingAvailable: failedSnapshot.isSeekingAvailable,
+                selectedAudioStreamIndex: failedSnapshot.selectedAudioStreamIndex,
+                selectedSubtitleStreamIndex: failedSnapshot.selectedSubtitleStreamIndex
+            )
             // A prepare/play failure can still leave native resources allocated.
             // Tear the engine down before releasing the session or reporting stop.
             engine.pause()
             await engine.stop()
             guard sessionID == newSessionID else { return }
-            await reportStopped(item, source, snapshot.position, true, currentPlaySessionID)
+            await reportStopped(item, source, failedSnapshot.position, true, currentPlaySessionID)
             clearSession(ifMatching: newSessionID)
         }
     }
