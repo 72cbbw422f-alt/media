@@ -22,12 +22,39 @@ enum PlaybackSourceResolutionError: LocalizedError {
 
 /// A player-engine-neutral description of one exact Jellyfin/AIOStreams source.
 /// Keep source identity and required headers intact when handing this to an engine.
+/// Canonical origin to which source-required headers may be attached.
+/// Redirects to another origin must not inherit these headers automatically.
+struct PlaybackHTTPOrigin: Equatable {
+    let scheme: String
+    let host: String
+    let port: Int?
+
+    init?(url: URL) {
+        guard let scheme = url.scheme?.lowercased(),
+              let host = url.host?.lowercased() else { return nil }
+        self.scheme = scheme
+        self.host = host
+        let effectivePort = url.port ?? (scheme == "https" ? 443 : 80)
+        self.port = (scheme == "https" && effectivePort == 443)
+            || (scheme == "http" && effectivePort == 80)
+            ? nil
+            : effectivePort
+    }
+
+    func matches(_ url: URL) -> Bool {
+        guard let other = PlaybackHTTPOrigin(url: url) else { return false }
+        return self == other
+    }
+}
+
 struct ResolvedPlaybackSource {
     let itemID: String
     let mediaSourceID: String
     let playSessionID: String?
     let url: URL
     let httpHeaders: [String: String]
+    /// Required headers are scoped to this origin; never forward them blindly across redirects.
+    let httpHeaderOrigin: PlaybackHTTPOrigin
     let protocolName: String?
     let container: String?
     let usesTranscodingURL: Bool
@@ -81,6 +108,7 @@ enum PlaybackSourceResolver {
             playSessionID: playSessionID,
             url: resolved,
             httpHeaders: headers,
+            httpHeaderOrigin: PlaybackHTTPOrigin(url: resolved)!,
             protocolName: source.protocolName,
             container: useTranscodingURL ? source.transcodingContainer ?? source.container : source.container,
             usesTranscodingURL: useTranscodingURL,
