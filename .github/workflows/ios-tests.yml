@@ -1,0 +1,41 @@
+name: iOS tests
+
+on:
+  push:
+    branches:
+      - foundation/studio-player
+  pull_request:
+    branches:
+      - foundation/studio-player
+  workflow_dispatch:
+
+jobs:
+  playback-tests:
+    name: Playback source validation tests
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Select Xcode
+        uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: latest-stable
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        run: xcodegen generate
+
+      - name: Show available iOS simulator destinations
+        run: xcodebuild -showdestinations -project WatchlistPlayer.xcodeproj -scheme WatchlistPlayer-iOSTests
+
+      - name: Run iOS unit tests
+        run: |
+          xcodebuild test \
+            -project WatchlistPlayer.xcodeproj \
+            -scheme WatchlistPlayer-iOSTests \
+            -destination 'platform=iOS Simulator,name=iPhone 16' \
+            -resultBundlePath TestResults.xcresult
