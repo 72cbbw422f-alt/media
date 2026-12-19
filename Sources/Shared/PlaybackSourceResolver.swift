@@ -131,9 +131,11 @@ enum PlaybackSourceResolver {
 
         // Prefer the server-provided transcoding URL only when direct play is
         // unavailable. Otherwise retain the selected source's original path.
+        let transcodingAddress = source.transcodingURL?
+            .trimmingCharacters(in: .whitespacesAndNewlines)
         let useTranscodingURL = source.supportsDirectPlay != true
-            && source.transcodingURL?.isEmpty == false
-        let rawAddress = useTranscodingURL ? source.transcodingURL : source.path
+            && transcodingAddress?.isEmpty == false
+        let rawAddress = useTranscodingURL ? transcodingAddress : source.path
 
         guard let rawAddress else {
             throw PlaybackSourceResolutionError.missingStreamAddress
