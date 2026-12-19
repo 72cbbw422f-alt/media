@@ -494,7 +494,7 @@ struct MediaDetailView: View {
                     .font(.caption)
                     .foregroundStyle(StudioTheme.secondaryText(for: colorScheme))
                     .fixedSize(horizontal: false, vertical: true)
-                    .textSelection(.enabled)
+                    .modifier(PlatformTextSelection())
             }
 
             // Jellyfin playback capabilities stay secondary to the AIOStreams formatter text.
@@ -566,9 +566,9 @@ struct MediaDetailView: View {
                         TextField("Användarnamn eller e-post", text: $subtitleProviderUsername)
                             .textInputAutocapitalization(.never)
                             .autocorrectionDisabled()
-                            .textFieldStyle(.roundedBorder)
+                            .modifier(PlatformTextFieldStyle())
                         SecureField("Lösenord", text: $subtitleProviderPassword)
-                            .textFieldStyle(.roundedBorder)
+                            .modifier(PlatformTextFieldStyle())
                         Button {
                             Task {
                                 await appState.authenticateSubtitleProvider(
@@ -693,12 +693,36 @@ struct MediaDetailView: View {
                     Text(url.lastPathComponent)
                         .font(.caption2.monospaced())
                         .foregroundStyle(StudioTheme.secondaryText(for: colorScheme))
-                        .textSelection(.enabled)
+                        .modifier(PlatformTextSelection())
                 }
                 Text("Undertexten sparas lokalt. Aktivering i videon kopplas in när spelarmotorn är på plats.")
                     .font(.caption)
                     .foregroundStyle(StudioTheme.secondaryText(for: colorScheme))
             }
         }
+    }
+}
+
+
+/// Keep platform-specific SwiftUI modifiers out of the tvOS build.
+private struct PlatformTextSelection: ViewModifier {
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        #if os(iOS)
+        content.textSelection(.enabled)
+        #else
+        content
+        #endif
+    }
+}
+
+private struct PlatformTextFieldStyle: ViewModifier {
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        #if os(iOS)
+        content.textFieldStyle(.roundedBorder)
+        #else
+        content
+        #endif
     }
 }
