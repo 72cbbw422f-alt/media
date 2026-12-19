@@ -29,6 +29,7 @@ struct PlaybackHTTPOrigin: Equatable {
 
     init?(url: URL) {
         guard let scheme = url.scheme?.lowercased(),
+              ["http", "https"].contains(scheme),
               let host = url.host?.lowercased() else { return nil }
         self.scheme = scheme
         self.host = host
@@ -61,6 +62,12 @@ struct ResolvedPlaybackSource {
     let supportsDirectPlay: Bool
     let supportsDirectStream: Bool
     let supportsTranscoding: Bool
+
+    /// Returns source-required headers only for the exact original origin.
+    /// Call this for every request, including redirects and HLS/DASH child resources.
+    func headers(for requestURL: URL) -> [String: String] {
+        httpHeaderOrigin.matches(requestURL) ? httpHeaders : [:]
+    }
 }
 
 enum PlaybackSourceResolver {
