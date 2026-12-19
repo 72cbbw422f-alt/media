@@ -9,6 +9,9 @@ on:
       - foundation/studio-player
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   playback-tests:
     name: Playback source validation tests
@@ -29,13 +32,30 @@ jobs:
       - name: Generate Xcode project
         run: xcodegen generate
 
-      - name: Show available iOS simulator destinations
-        run: xcodebuild -showdestinations -project WatchlistPlayer.xcodeproj -scheme WatchlistPlayer-iOSTests
+      - name: Select an available iPhone simulator
+        id: simulator
+        run: |
+          DEVICE_ID="$(xcrun simctl list devices available -j | python3 -c 'import json,sys; data=json.load(sys.stdin); devices=[d for group in data["devices"].values() for d in group if d["name"].startswith("iPhone") and d["isAvailable"]]; print(devices[0]["udid"] if devices else "")')"
+          if [ -z "$DEVICE_ID" ]; then
+            echo "No available iPhone simulator was found."
+            exit 1
+          fi
+          echo "id=$DEVICE_ID" >> "$GITHUB_OUTPUT"
+          xcrun simctl list devices available
 
       - name: Run iOS unit tests
         run: |
           xcodebuild test \
             -project WatchlistPlayer.xcodeproj \
             -scheme WatchlistPlayer-iOSTests \
-            -destination 'platform=iOS Simulator,name=iPhone 16' \
+            -destination 'platform=iOS Simulator,id=\${{ steps.simulator.outputs.id }}' \
             -resultBundlePath TestResults.xcresult
+
+      - name: Upload XCTest results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-xctest-results
+          path: TestResults.xcresult
+          if-no-files-found: ignore
+          retention-days: 7
